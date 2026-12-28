@@ -4,11 +4,11 @@ import React, { useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  BrainCircuit,
   Code2,
   Compass,
   Database,
   Flame,
-  Gamepad2,
   LineChart,
   Mail,
   Menu,
@@ -98,49 +98,6 @@ const LEARNING_PATHS = [
   },
 ];
 
-const ARCADE_GAMES = [
-  {
-    image: "/images/game-sql.jpg",
-    alt: "SQL Challenge game illustration",
-    badge: "Intermediate",
-    badgeClass: "bg-[#F3EEFF] text-[#280D98]",
-    xp: "+150 XP",
-    title: "SQL Challenge",
-    desc: "Write live queries to unlock new case levels.",
-    href: "/games",
-  },
-  {
-    image: "/images/game-detective.jpg",
-    alt: "Data Detective game illustration",
-    badge: "Beginner",
-    badgeClass: "bg-[#FFF3E4] text-[#4D2700]",
-    xp: "+100 XP",
-    title: "Data Detective",
-    desc: "Spot missing values and corrupted records fast.",
-    href: "/games",
-  },
-  {
-    image: "/images/game-chart.jpg",
-    alt: "Chart Master game illustration",
-    badge: "Beginner",
-    badgeClass: "bg-[#E3FBF7] text-[#003732]",
-    xp: "+120 XP",
-    title: "Chart Master",
-    desc: "Match the right visualization to business metrics.",
-    href: "/games",
-  },
-  {
-    image: "/images/landing-b64-1.png",
-    alt: "Analytics Quiz game illustration",
-    badge: "Timed",
-    badgeClass: "bg-[#F3EEFF] text-[#280D98]",
-    xp: "+90 XP",
-    title: "Analytics Quiz",
-    desc: "Beat the 60-second clock on core data concepts.",
-    href: "/quizzes",
-  },
-];
-
 const HOW_IT_WORKS = [
   {
     icon: Compass,
@@ -155,10 +112,10 @@ const HOW_IT_WORKS = [
     desc: "Watch crisp 8-minute videos with downloadable practice sheets.",
   },
   {
-    icon: Gamepad2,
+    icon: BrainCircuit,
     iconBox: "bg-[#FFF3E4] text-[#4D2700]",
-    title: "3. Play & Practice",
-    desc: "Apply what you learned inside SQL Challenge and Data Detective.",
+    title: "3. Quiz & Practice",
+    desc: "Test what you learned with interactive quizzes and instant feedback.",
   },
   {
     icon: Trophy,
@@ -197,12 +154,6 @@ export default function LandingPage() {
               className="text-[14px] font-semibold text-[#657287] hover:text-[#101D35] transition-colors"
             >
               Learn
-            </a>
-            <a
-              href="#games"
-              className="text-[14px] font-semibold text-[#657287] hover:text-[#101D35] transition-colors"
-            >
-              Games
             </a>
             <a
               href="#gamification"
@@ -265,13 +216,6 @@ export default function LandingPage() {
                 Learn
               </a>
               <a
-                href="#games"
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-lg text-[#15243B] text-[14px] font-semibold"
-              >
-                Games
-              </a>
-              <a
                 href="#gamification"
                 onClick={() => setMobileMenuOpen(false)}
                 className="px-3 py-2 rounded-lg text-[#15243B] text-[14px] font-semibold"
@@ -298,7 +242,7 @@ export default function LandingPage() {
               <div className="inline-flex items-center gap-2 self-start px-3.5 py-1.5 rounded-full bg-[#E3FBF7] text-[#003732] border border-[#E5EAF1]">
                 <Sparkles className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                 <span className="text-[12px] font-semibold tracking-[0.2px]">
-                  Learn. Play. Grow. · Data Analytics Track Live
+                  Learn. Practice. Grow. · Data Analytics Track Live
                 </span>
               </div>
 
@@ -307,8 +251,8 @@ export default function LandingPage() {
               </h1>
 
               <p className="text-[16px] leading-[24px] text-[#657287] max-w-prose">
-                Discover new skills, solve exciting challenges, play educational
-                games, and turn your learning journey into an achievement.
+                Discover new skills, solve exciting challenges, take interactive
+                quizzes, and turn your learning journey into an achievement.
               </p>
 
               <div className="flex flex-wrap items-center gap-3.5">
@@ -320,11 +264,11 @@ export default function LandingPage() {
                   <span>Start Learning</span>
                 </Link>
                 <Link
-                  href="/games"
+                  href="/quizzes"
                   className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-white text-[#101D35] border border-[#CBD5E1] text-[14px] font-semibold hover:bg-[#EDF0F7] transition-colors"
                 >
-                  <Gamepad2 className="h-4 w-4 text-[#584BC6]" aria-hidden="true" />
-                  <span>Explore Games</span>
+                  <BrainCircuit className="h-4 w-4 text-[#584BC6]" aria-hidden="true" />
+                  <span>Explore Quizzes</span>
                 </Link>
               </div>
 
@@ -347,10 +291,10 @@ export default function LandingPage() {
                 </div>
                 <div>
                   <p className="font-headline text-[20px] leading-[26px] font-bold text-[#101D35] tabular-nums">
-                    6 Games
+                    5 Modules
                   </p>
                   <p className="text-[13px] leading-[18px] text-[#657287]">
-                    Real Skill Challenges
+                    Data Analytics Track
                   </p>
                 </div>
               </div>
@@ -483,72 +427,6 @@ export default function LandingPage() {
                 </footer>
               </article>
             ))}
-          </div>
-        </section>
-
-        {/* Games Arcade Preview */}
-        <section
-          id="games"
-          className="bg-[#101D35] text-white py-10 md:py-16"
-        >
-          <div className="max-w-7xl mx-auto px-4 md:px-6 flex flex-col gap-6">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-              <div>
-                <span className="text-[12px] font-semibold tracking-[0.3px] text-[#62D6C8] uppercase">
-                  Games Arcade Preview
-                </span>
-                <h2 className="font-headline text-[24px] leading-[30px] md:text-[32px] md:leading-[38px] font-bold tracking-[-0.4px] text-white mt-1">
-                  Play Real Analytics Challenges
-                </h2>
-              </div>
-              <Link
-                href="/games"
-                className="inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-[#62D6C8] text-[#00201D] text-[14px] font-semibold self-start md:self-auto hover:opacity-95"
-              >
-                Open Games Arcade
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
-              {ARCADE_GAMES.map((game) => (
-                <article
-                  key={game.title}
-                  className="bg-white text-[#15243B] rounded-[16px] overflow-hidden flex flex-col justify-between border border-[#E5EAF1]"
-                >
-                  <img
-                    src={game.image}
-                    alt={game.alt}
-                    className="w-full h-36 object-cover bg-[#F8FAFC]"
-                  />
-                  <div className="p-4 flex flex-col flex-1 justify-between gap-4">
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[12px] font-semibold ${game.badgeClass}`}
-                        >
-                          {game.badge}
-                        </span>
-                        <span className="text-[12px] font-semibold text-[#003732] tabular-nums">
-                          {game.xp}
-                        </span>
-                      </div>
-                      <h3 className="font-headline text-[18px] leading-[24px] font-bold text-[#101D35]">
-                        {game.title}
-                      </h3>
-                      <p className="text-[13px] leading-[18px] text-[#657287] mt-1">
-                        {game.desc}
-                      </p>
-                    </div>
-                    <Link
-                      href={game.href}
-                      className="w-full py-2 text-center rounded-lg bg-[#584BC6] text-white text-[14px] font-semibold hover:opacity-95"
-                    >
-                      Play Now
-                    </Link>
-                  </div>
-                </article>
-              ))}
-            </div>
           </div>
         </section>
 
@@ -698,7 +576,7 @@ export default function LandingPage() {
               </span>
             </div>
             <p className="text-[13px] leading-[18px] text-[#657287]">
-              Learn. Play. Grow. Gamified Data Analytics education for ambitious
+              Learn. Practice. Grow. Gamified Data Analytics education for ambitious
               students and freshers.
             </p>
           </div>
@@ -720,10 +598,10 @@ export default function LandingPage() {
               Data Analytics Path
             </a>
             <a
-              href="#games"
+              href="#gamification"
               className="text-[13px] text-[#657287] hover:text-[#101D35]"
             >
-              Games Arcade
+              Leaderboard
             </a>
           </div>
 

@@ -45,7 +45,6 @@ export default function ProfilePage() {
     if (id === "lesson-sprinter") return user.completedLessons.length >= 3;
     if (id === "quiz-ace")
       return Object.values(user.quizScores).some((s) => s >= 75);
-    if (id === "outlier-hunter") return user.gamesPlayed >= 1;
     if (id === "xp-legend") return user.xp >= 1000;
     return false;
   };

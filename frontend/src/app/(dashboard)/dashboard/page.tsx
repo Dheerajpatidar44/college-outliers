@@ -8,7 +8,6 @@ import {
   BookOpen,
   BrainCircuit,
   Flame,
-  Gamepad2,
   Trophy,
   Zap,
   CheckCircle2,
@@ -59,7 +58,6 @@ export default function DashboardPage() {
     if (b.id === "lesson-sprinter") return completedCount >= 3;
     if (b.id === "quiz-ace")
       return Object.values(user.quizScores).some((s) => s >= 75);
-    if (b.id === "outlier-hunter") return user.gamesPlayed >= 1;
     if (b.id === "xp-legend") return user.xp >= 1000;
     return false;
   }).length;
@@ -115,10 +113,10 @@ export default function DashboardPage() {
               <ArrowRight className="h-4 w-4" />
             </Button>
           </Link>
-          <Link href="/games">
+          <Link href="/quizzes">
             <Button variant="outline">
-              <Gamepad2 className="h-4 w-4" />
-              Play Game
+              <BrainCircuit className="h-4 w-4" />
+              Take a Quiz
             </Button>
           </Link>
         </div>
@@ -274,7 +272,7 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
 
-          {/* Quick Quiz & Game */}
+          {/* Quick Quizzes */}
           <div className="grid gap-4 sm:grid-cols-2">
             <Card className="flex flex-col justify-between p-5">
               <div>
@@ -298,16 +296,18 @@ export default function DashboardPage() {
             <Card className="flex flex-col justify-between p-5">
               <div>
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-amber-600 dark:text-amber-400">
-                  <Gamepad2 className="h-5 w-5" />
+                  <Trophy className="h-5 w-5" />
                 </div>
-                <h3 className="mt-3 text-base font-bold">Outlier Hunter</h3>
+                <h3 className="mt-3 text-base font-bold">
+                  {QUIZZES[2].title}
+                </h3>
                 <p className="mt-1 text-xs text-[var(--muted-foreground)]">
-                  Best score: {user.bestGameScore} pts · Mini-game
+                  {QUIZZES[2].questions.length} questions · +{QUIZZES[2].xpReward} XP
                 </p>
               </div>
-              <Link href="/games" className="mt-4">
+              <Link href={`/quizzes/${QUIZZES[2].id}`} className="mt-4">
                 <Button variant="outline" size="sm" className="w-full">
-                  Play Challenge
+                  Start Quiz
                 </Button>
               </Link>
             </Card>

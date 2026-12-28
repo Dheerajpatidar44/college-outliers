@@ -33,8 +33,7 @@ export default function SignupPage() {
             Create your account
           </h1>
           <p className="mt-2 text-sm text-[var(--muted-foreground)]">
-            Start learning Data Analytics with interactive lessons, quizzes &
-            games.
+            Start learning Data Analytics with interactive lessons & quizzes.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-7 space-y-4">
@@ -147,7 +146,7 @@ export default function SignupPage() {
             </li>
             <li className="flex items-center gap-2.5">
               <CheckCircle2 className="h-4 w-4 text-emerald-200" />
-              Educational mini-games & campus leaderboard
+              XP streaks, badges & campus leaderboard
             </li>
           </ul>
         </div>

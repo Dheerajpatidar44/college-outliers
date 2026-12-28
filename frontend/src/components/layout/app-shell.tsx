@@ -7,7 +7,6 @@ import {
   LayoutDashboard,
   BookOpen,
   BrainCircuit,
-  Gamepad2,
   Trophy,
   User,
   Flame,
@@ -23,7 +22,6 @@ const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/learn", label: "Learn", icon: BookOpen },
   { href: "/quizzes", label: "Quizzes", icon: BrainCircuit },
-  { href: "/games", label: "Games", icon: Gamepad2 },
   { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
   { href: "/profile", label: "Profile", icon: User },
 ];

@@ -476,14 +476,6 @@ export const BADGES: BadgeItem[] = [
     requirement: "Score ≥ 75% on a quiz",
   },
   {
-    id: "outlier-hunter",
-    title: "Outlier Hunter",
-    description: "Play a round of the Outlier Hunter mini-game.",
-    icon: "sparkles",
-    color: "rose",
-    requirement: "Finish 1 mini-game round",
-  },
-  {
     id: "xp-legend",
     title: "Campus Topper",
     description: "Reach 1,000+ total XP on the leaderboard.",
@@ -583,28 +575,5 @@ export const BASE_LEADERBOARD: LeaderboardEntry[] = [
     level: 4,
     avatarInitials: "AJ",
     avatarColor: "from-violet-500 to-purple-600",
-  },
-];
-
-export const UPCOMING_GAMES = [
-  {
-    id: "sql-speedrun",
-    title: "SQL Speedrun",
-    description:
-      "Race the clock to assemble valid SELECT, WHERE, and JOIN queries under pressure.",
-    tag: "Phaser.js • Coming Soon",
-    xp: "+120 XP",
-    difficulty: "Medium",
-    accent: "from-sky-500/15 to-indigo-500/15",
-  },
-  {
-    id: "chart-blitz",
-    title: "Chart Builder Blitz",
-    description:
-      "Match messy business questions to the sharpest visual chart before the timer hits zero.",
-    tag: "Phaser.js • Coming Soon",
-    xp: "+95 XP",
-    difficulty: "Easy",
-    accent: "from-emerald-500/15 to-teal-500/15",
   },
 ];

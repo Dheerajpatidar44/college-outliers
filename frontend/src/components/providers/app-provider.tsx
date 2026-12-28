@@ -16,8 +16,6 @@ const DEFAULT_STATE: UserState = {
   streak: 6,
   completedLessons: ["foundations-1", "foundations-2", "excel-1"],
   quizScores: { "quiz-foundations": 100 },
-  gamesPlayed: 1,
-  bestGameScore: 120,
   darkMode: false,
 };
 
@@ -27,7 +25,6 @@ interface AppContextValue {
   addXp: (amount: number) => void;
   completeLesson: (lessonId: string, xp: number) => boolean;
   recordQuizScore: (quizId: string, scorePercent: number, xp: number) => void;
-  recordGameResult: (score: number, xp: number) => void;
   toggleDarkMode: () => void;
   loginMock: (payload: {
     name?: string;
@@ -118,16 +115,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const recordGameResult = (score: number, xp: number) => {
-    setUser((prev) => ({
-      ...prev,
-      xp: prev.xp + xp,
-      gamesPlayed: prev.gamesPlayed + 1,
-      bestGameScore: Math.max(prev.bestGameScore, score),
-    }));
-    showToast(`Game complete! +${xp} XP earned`, "amber");
-  };
-
   const toggleDarkMode = () => {
     setUser((prev) => ({ ...prev, darkMode: !prev.darkMode }));
   };
@@ -161,7 +148,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         addXp,
         completeLesson,
         recordQuizScore,
-        recordGameResult,
         toggleDarkMode,
         loginMock,
         logoutMock,

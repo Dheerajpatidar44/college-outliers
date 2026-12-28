@@ -22,9 +22,9 @@ const redHatMono = Red_Hat_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "College Outliers — Learn. Play. Grow.",
+  title: "College Outliers — Learn. Practice. Grow.",
   description:
-    "Discover new skills, solve exciting challenges, play educational games, and turn your learning journey into an achievement.",
+    "Discover new skills, solve exciting challenges, take interactive quizzes, and turn your learning journey into an achievement.",
 };
 
 export default function RootLayout({

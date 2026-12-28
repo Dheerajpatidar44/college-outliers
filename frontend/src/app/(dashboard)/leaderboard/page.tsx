@@ -50,8 +50,7 @@ export default function LeaderboardPage() {
             Leaderboard
           </h1>
           <p className="mt-1 text-sm text-[var(--muted-foreground)]">
-            Complete lessons, quizzes, and games to climb past peers across
-            India.
+            Complete lessons and quizzes to climb past peers across India.
           </p>
         </div>
 

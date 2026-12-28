@@ -79,7 +79,5 @@ export interface UserState {
   streak: number;
   completedLessons: string[];
   quizScores: Record<string, number>;
-  gamesPlayed: number;
-  bestGameScore: number;
   darkMode: boolean;
 }

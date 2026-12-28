@@ -2,19 +2,18 @@
 
 ## 1. Project Overview
 - **Project Name:** College Outliers
-- **Purpose:** Learning + Games + Skill Development
+- **Purpose:** Learning + Skill Development
 - **Platform:** Web Application
 - **Target Audience:** Tier-1, Tier-2 cities College Students, Beginners & Freshers
 
 ## 2. Project Goal
-Build a platform where students can learn new skills through interactive lessons, quizzes, challenges, and games.
+Build a platform where students can learn new skills through interactive lessons, quizzes, and challenges.
 
 ## 3. Core Features (Initial Version)
 - User Authentication
 - Student Dashboard
 - Learning Modules
 - Interactive Quizzes
-- Educational Games
 - Levels & Progress Tracking
 - Points, Badges & Streaks
 
@@ -25,7 +24,7 @@ Build a platform where students can learn new skills through interactive lessons
 1. User Sign Up / Login
 2. Select Learning Category
 3. Start Learning
-4. Play Related Games / Quizzes
+4. Complete Related Quizzes
 5. Earn Points & Rewards
 6. Track Learning Progress
 
@@ -44,7 +43,6 @@ Build a platform where students can learn new skills through interactive lessons
 - Progress Tracking
 
 ### Phase 3 – Gamification
-- Games
 - Points & Rewards
 - Streaks & Badges
 - Leaderboard
@@ -61,7 +59,6 @@ Build a platform where students can learn new skills through interactive lessons
 - **Lucide React** – Icons
 - **Motion** – Animations
 - **Recharts** – Charts and analytics
-- **Phaser.js** – Interactive browser games
 
 ### Back-end
 - **Python** – Backend programming language
@@ -82,5 +79,5 @@ Build a platform where students can learn new skills through interactive lessons
 ---
 
 ## 8. Current Scope
-- **Phase Now:** Frontend-only initial version inside `frontend/` with high-craft UI, mock data, interactive flows, Data Analytics learning path, quizzes, charts, and a starter mini-game placeholder/interactive challenge.
-- **Future Additions:** Backend (FastAPI + Neon PostgreSQL), Better Auth, Cloudinary, Razorpay, Celery, and expanded Phaser.js games & categories.
+- **Phase Now:** Frontend-only initial version inside `frontend/` with high-craft UI, mock data, interactive flows, Data Analytics learning path, quizzes, and charts.
+- **Future Additions:** Backend (FastAPI + Neon PostgreSQL), Better Auth, Cloudinary, Razorpay, Celery, and expanded categories.
