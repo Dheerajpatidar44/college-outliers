@@ -3,27 +3,31 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98] cursor-pointer",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-[14px] font-label font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-teal focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98] cursor-pointer",
   {
     variants: {
       variant: {
         default:
-          "bg-[var(--primary)] text-white shadow-sm shadow-indigo-500/20 hover:opacity-95",
+          "bg-primary-teal text-on-primary-teal hover:opacity-95",
+        navy:
+          "bg-primary-navy text-on-primary-navy hover:opacity-95",
+        purple:
+          "bg-purple-deep text-on-purple-deep hover:opacity-95",
         secondary:
-          "bg-[var(--muted)] text-[var(--foreground)] hover:bg-[var(--border)]/70",
+          "bg-light-surface-subtle text-primary-navy hover:bg-light-outline",
         outline:
-          "border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--muted)]",
+          "border border-light-outline-strong bg-light-surface-card text-primary-navy hover:bg-light-surface-subtle dark:bg-[var(--card)] dark:text-[var(--foreground)] dark:border-[var(--border-strong)]",
         ghost:
-          "text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]",
+          "text-light-on-surface-variant hover:bg-light-surface-subtle hover:text-primary-navy dark:text-[var(--muted-foreground)]",
         emerald:
-          "bg-emerald-500 text-white shadow-sm shadow-emerald-500/20 hover:bg-emerald-600",
+          "bg-primary-teal text-on-primary-teal hover:opacity-95",
         danger:
-          "bg-rose-500 text-white shadow-sm hover:bg-rose-600",
+          "bg-[#DE3730] text-white hover:opacity-95",
       },
       size: {
         default: "h-10 px-4 py-2",
-        sm: "h-8.5 px-3 text-xs rounded-lg",
-        lg: "h-12 px-6 text-base rounded-2xl",
+        sm: "h-9 px-3.5 text-[13px]",
+        lg: "h-12 px-6 text-[14px]",
         icon: "h-9 w-9",
       },
     },

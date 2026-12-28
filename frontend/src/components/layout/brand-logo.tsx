@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Sparkles } from "lucide-react";
+import { Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function BrandLogo({
@@ -12,18 +12,16 @@ export function BrandLogo({
   return (
     <Link
       href={href}
-      className={cn("inline-flex items-center gap-2.5 group", className)}
+      className={cn(
+        "inline-flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-teal rounded-md group",
+        className
+      )}
     >
-      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-500/30 transition-transform group-hover:scale-105">
-        <Sparkles className="h-5 w-5" />
+      <span className="flex h-9 w-9 items-center justify-center rounded-md bg-primary-navy text-primary-teal transition-transform group-hover:scale-105">
+        <Zap className="h-[18px] w-[18px] fill-current" aria-hidden="true" />
       </span>
-      <span className="flex flex-col leading-none">
-        <span className="text-[15px] font-extrabold tracking-tight text-[var(--foreground)]">
-          College <span className="text-[var(--primary)]">Outliers</span>
-        </span>
-        <span className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-[var(--muted-foreground)]">
-          Learn · Play · Grow
-        </span>
+      <span className="font-headline text-[18px] font-bold leading-none text-primary-navy dark:text-white">
+        College Outliers
       </span>
     </Link>
   );

@@ -2,24 +2,60 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  --color-primary-navy: #101d35;
+  --color-on-primary-navy: #ffffff;
+  --color-primary-teal: #62d6c8;
+  --color-on-primary-teal: #00201d;
+  --color-teal-deep: #00867b;
+  --color-teal-container: #e3fbf7;
+  --color-on-teal-container: #003732;
+  --color-purple-deep: #584bc6;
+  --color-on-purple-deep: #ffffff;
+  --color-purple-container: #f3eeff;
+  --color-on-purple-container: #280d98;
+  --color-accent-orange: #ffb86b;
+  --color-orange-container: #fff3e4;
+  --color-on-orange-container: #4d2700;
+  --color-success-container: #e3f9f1;
+  --color-on-success-container: #053b2c;
+  --color-light-surface: #f4f6fa;
+  --color-light-surface-card: #ffffff;
+  --color-light-surface-subtle: #edf0f7;
+  --color-light-on-surface: #15243b;
+  --color-light-on-surface-variant: #657287;
+  --color-light-outline: #e5eaf1;
+  --color-light-outline-strong: #cbd5e1;
+  --color-light-primary-container: #d8e2ff;
+
+  --font-display: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-headline: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-title: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-label: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-red-hat-mono), ui-monospace, monospace;
+}
+
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #f4f6fa;
+  --foreground: #15243b;
   --card: #ffffff;
-  --card-foreground: #0f172a;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
-  --border: #e2e8f0;
-  --primary: #4f46e5;
+  --card-foreground: #15243b;
+  --muted: #edf0f7;
+  --muted-foreground: #657287;
+  --border: #e5eaf1;
+  --border-strong: #cbd5e1;
+  --primary: #584bc6;
   --primary-foreground: #ffffff;
-  --primary-soft: #eef2ff;
-  --secondary: #10b981;
-  --secondary-soft: #ecfdf5;
-  --accent: #f59e0b;
-  --accent-soft: #fffbeb;
-  --danger: #f43f5e;
-  --danger-soft: #fff1f2;
-  --ring: #6366f1;
+  --primary-soft: #f3eeff;
+  --secondary: #0f9d76;
+  --secondary-soft: #e3f9f1;
+  --accent: #ffb86b;
+  --accent-soft: #fff3e4;
+  --danger: #de3730;
+  --danger-soft: #ffedea;
+  --ring: #62d6c8;
 }
 
 .dark {
@@ -30,37 +66,17 @@
   --muted: #1e293b;
   --muted-foreground: #94a3b8;
   --border: #1f2937;
-  --primary: #6366f1;
+  --border-strong: #334155;
+  --primary: #8d82ff;
   --primary-foreground: #ffffff;
-  --primary-soft: rgba(99, 102, 241, 0.16);
+  --primary-soft: rgba(141, 130, 255, 0.16);
   --secondary: #34d399;
   --secondary-soft: rgba(16, 185, 129, 0.15);
   --accent: #fbbf24;
   --accent-soft: rgba(245, 158, 11, 0.15);
   --danger: #fb7185;
   --danger-soft: rgba(244, 63, 94, 0.16);
-  --ring: #818cf8;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-border: var(--border);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary-soft: var(--primary-soft);
-  --color-secondary: var(--secondary);
-  --color-secondary-soft: var(--secondary-soft);
-  --color-accent: var(--accent);
-  --color-accent-soft: var(--accent-soft);
-  --color-danger: var(--danger);
-  --color-danger-soft: var(--danger-soft);
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  --ring: #62d6c8;
 }
 
 * {
@@ -74,24 +90,11 @@ html {
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: var(--font-sans);
+  font-family: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
-}
-
-.bg-grid-pattern {
-  background-image:
-    linear-gradient(to right, rgba(99, 102, 241, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(99, 102, 241, 0.06) 1px, transparent 1px);
-  background-size: 36px 36px;
-}
-
-.dark .bg-grid-pattern {
-  background-image:
-    linear-gradient(to right, rgba(129, 140, 248, 0.08) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(129, 140, 248, 0.08) 1px, transparent 1px);
 }

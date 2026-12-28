@@ -29,7 +29,7 @@ export default function SignupPage() {
         <BrandLogo href="/" />
 
         <div className="mx-auto w-full max-w-md py-8">
-          <h1 className="text-3xl font-extrabold tracking-tight">
+          <h1 className="font-headline text-3xl font-extrabold tracking-tight text-primary-navy dark:text-white">
             Create your account
           </h1>
           <p className="mt-2 text-sm text-[var(--muted-foreground)]">
@@ -86,22 +86,22 @@ export default function SignupPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border-2 border-[var(--primary)] bg-[var(--primary-soft)] p-3.5">
+            <div className="rounded-md border-2 border-primary-teal bg-teal-container p-3.5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--primary)] text-white">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-md bg-primary-navy text-primary-teal">
                     <BarChart3 className="h-4 w-4" />
                   </span>
                   <div>
-                    <p className="text-sm font-bold text-[var(--foreground)]">
+                    <p className="text-sm font-bold text-primary-navy">
                       Data Analytics
                     </p>
-                    <p className="text-xs text-[var(--muted-foreground)]">
+                    <p className="text-xs text-on-teal-container/80">
                       Initial starter learning track
                     </p>
                   </div>
                 </div>
-                <CheckCircle2 className="h-5 w-5 text-[var(--primary)]" />
+                <CheckCircle2 className="h-5 w-5 text-teal-deep" />
               </div>
             </div>
 
@@ -127,8 +127,8 @@ export default function SignupPage() {
         </p>
       </div>
 
-      <div className="hidden relative overflow-hidden bg-gradient-to-br from-emerald-600 via-teal-600 to-indigo-700 p-12 text-white lg:flex lg:flex-col lg:justify-between">
-        <span className="w-fit rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold backdrop-blur-sm">
+      <div className="hidden relative overflow-hidden bg-primary-navy p-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <span className="w-fit rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-primary-teal">
           Built for Beginners & Freshers
         </span>
 

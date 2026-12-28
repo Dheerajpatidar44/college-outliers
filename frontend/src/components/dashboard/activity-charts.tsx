@@ -24,8 +24,8 @@ export function WeeklyXpChart() {
         >
           <defs>
             <linearGradient id="xpGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#6366f1" stopOpacity={0.32} />
-              <stop offset="95%" stopColor="#6366f1" stopOpacity={0.02} />
+              <stop offset="5%" stopColor="#62D6C8" stopOpacity={0.45} />
+              <stop offset="95%" stopColor="#62D6C8" stopOpacity={0.04} />
             </linearGradient>
           </defs>
           <CartesianGrid
@@ -48,20 +48,20 @@ export function WeeklyXpChart() {
             contentStyle={{
               backgroundColor: "var(--card)",
               borderColor: "var(--border)",
-              borderRadius: "12px",
+              borderRadius: "10px",
               fontSize: "12px",
               color: "var(--foreground)",
-              boxShadow: "0 8px 24px rgba(15, 23, 42, 0.08)",
+              boxShadow: "0 8px 24px rgba(16, 29, 53, 0.08)",
             }}
             formatter={(value) => [`${value} XP`, "Earned"]}
           />
           <Area
             type="monotone"
             dataKey="xp"
-            stroke="#6366f1"
+            stroke="#00867B"
             strokeWidth={2.5}
             fill="url(#xpGradient)"
-            activeDot={{ r: 5, fill: "#4f46e5", strokeWidth: 2, stroke: "#fff" }}
+            activeDot={{ r: 5, fill: "#101D35", strokeWidth: 2, stroke: "#62D6C8" }}
           />
         </AreaChart>
       </ResponsiveContainer>
@@ -100,11 +100,11 @@ export function SkillMasteryChart() {
             tick={{ fill: "var(--foreground)", fontSize: 12, fontWeight: 600 }}
           />
           <Tooltip
-            cursor={{ fill: "var(--muted)", opacity: 0.4 }}
+            cursor={{ fill: "var(--muted)", opacity: 0.5 }}
             contentStyle={{
               backgroundColor: "var(--card)",
               borderColor: "var(--border)",
-              borderRadius: "12px",
+              borderRadius: "10px",
               fontSize: "12px",
               color: "var(--foreground)",
             }}
@@ -112,8 +112,8 @@ export function SkillMasteryChart() {
           />
           <Bar
             dataKey="score"
-            fill="#10b981"
-            radius={[0, 8, 8, 0]}
+            fill="#584BC6"
+            radius={[0, 6, 6, 0]}
             barSize={18}
           />
         </BarChart>

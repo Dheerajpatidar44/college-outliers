@@ -38,7 +38,7 @@ export default function LoginPage() {
         <BrandLogo href="/" />
 
         <div className="mx-auto w-full max-w-md py-10">
-          <h1 className="text-3xl font-extrabold tracking-tight">
+          <h1 className="font-headline text-3xl font-extrabold tracking-tight text-primary-navy dark:text-white">
             Welcome back 👋
           </h1>
           <p className="mt-2 text-sm text-[var(--muted-foreground)]">
@@ -113,8 +113,8 @@ export default function LoginPage() {
       </div>
 
       {/* Right Visual Panel */}
-      <div className="hidden relative overflow-hidden bg-gradient-to-br from-indigo-600 via-violet-600 to-indigo-800 p-12 text-white lg:flex lg:flex-col lg:justify-between">
-        <div className="inline-flex w-fit items-center gap-2 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold backdrop-blur-sm">
+      <div className="hidden relative overflow-hidden bg-primary-navy p-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <div className="inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-primary-teal">
           <Zap className="h-3.5 w-3.5" />
           Gamified Skill Building
         </div>
@@ -137,7 +137,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <p className="text-sm text-indigo-100">
+        <p className="text-sm text-white/75">
           “Finally a learning platform that feels fun like a game, not a
           textbook.”
         </p>

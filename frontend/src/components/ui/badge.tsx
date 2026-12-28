@@ -3,16 +3,17 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors",
+  "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] font-label font-semibold transition-colors",
   {
     variants: {
       variant: {
-        default: "bg-[var(--primary-soft)] text-[var(--primary)]",
-        emerald: "bg-[var(--secondary-soft)] text-[var(--secondary)]",
-        amber: "bg-[var(--accent-soft)] text-amber-600 dark:text-amber-400",
-        danger: "bg-[var(--danger-soft)] text-[var(--danger)]",
-        muted: "bg-[var(--muted)] text-[var(--muted-foreground)]",
-        outline: "border border-[var(--border)] text-[var(--foreground)]",
+        default: "bg-teal-container text-on-teal-container",
+        purple: "bg-purple-container text-on-purple-container",
+        emerald: "bg-success-container text-on-success-container",
+        amber: "bg-orange-container text-on-orange-container",
+        danger: "bg-[#FFEDEA] text-[#410002]",
+        muted: "bg-light-surface-subtle text-light-on-surface dark:bg-[var(--muted)] dark:text-[var(--muted-foreground)]",
+        outline: "border border-light-outline-strong text-primary-navy dark:border-[var(--border)] dark:text-[var(--foreground)]",
       },
     },
     defaultVariants: {

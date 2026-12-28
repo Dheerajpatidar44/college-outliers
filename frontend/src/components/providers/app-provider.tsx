@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import type { UserState } from "@/types";
 
-const STORAGE_KEY = "college-outliers-state-v1";
+const STORAGE_KEY = "college-outliers-state-v2";
 
 const DEFAULT_STATE: UserState = {
   isAuthenticated: true,
@@ -173,12 +173,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       {toast && (
         <div className="fixed bottom-20 right-4 z-50 md:bottom-6 md:right-6">
           <div
-            className={`flex items-center gap-2.5 rounded-2xl border px-4 py-3 text-sm font-semibold shadow-lg backdrop-blur-md transition-all ${
+            className={`flex items-center gap-2.5 rounded-md border px-4 py-3 text-sm font-semibold shadow-lg transition-all ${
               toast.accent === "emerald"
-                ? "border-emerald-500/30 bg-emerald-500 text-white"
+                ? "border-primary-teal/40 bg-primary-navy text-primary-teal"
                 : toast.accent === "amber"
-                  ? "border-amber-500/30 bg-amber-500 text-white"
-                  : "border-indigo-500/30 bg-indigo-600 text-white"
+                  ? "border-accent-orange/40 bg-orange-container text-on-orange-container"
+                  : "border-purple-deep/30 bg-purple-deep text-white"
             }`}
           >
             <span>{toast.message}</span>

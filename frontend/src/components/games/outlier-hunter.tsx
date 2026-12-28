@@ -97,10 +97,10 @@ export function OutlierHunterGame() {
   };
 
   return (
-    <Card className="overflow-hidden border-indigo-500/25 p-6 sm:p-8">
+    <Card className="overflow-hidden border-light-outline p-6 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-[var(--border)]">
         <div className="flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-sm">
+          <span className="flex h-11 w-11 items-center justify-center rounded-md bg-primary-navy text-primary-teal shadow-sm">
             <Sparkles className="h-5 w-5" />
           </span>
           <div>
@@ -163,7 +163,7 @@ export function OutlierHunterGame() {
                   className={cn(
                     "flex flex-col items-center justify-center rounded-2xl border p-4 transition-all cursor-pointer",
                     !reveal &&
-                      "border-[var(--border)] bg-[var(--muted)]/50 hover:-translate-y-0.5 hover:border-[var(--primary)] hover:bg-[var(--primary-soft)]",
+                      "border-[var(--border)] bg-[var(--muted)]/50 hover:-translate-y-0.5 hover:border-primary-teal hover:bg-teal-container/50",
                     reveal &&
                       isOutlier &&
                       "border-emerald-500 bg-[var(--secondary-soft)] text-emerald-700 dark:text-emerald-300 scale-[1.03]",

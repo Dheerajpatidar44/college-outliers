@@ -28,11 +28,11 @@ const ICON_MAP = {
 };
 
 const ACCENT_MAP = {
-  indigo: "bg-indigo-500/12 text-indigo-600 dark:text-indigo-400",
-  emerald: "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400",
-  amber: "bg-amber-500/12 text-amber-600 dark:text-amber-400",
-  sky: "bg-sky-500/12 text-sky-600 dark:text-sky-400",
-  rose: "bg-rose-500/12 text-rose-600 dark:text-rose-400",
+  indigo: "bg-teal-container text-on-teal-container",
+  emerald: "bg-purple-container text-on-purple-container",
+  amber: "bg-orange-container text-on-orange-container",
+  sky: "bg-teal-container text-on-teal-container",
+  rose: "bg-purple-container text-on-purple-container",
 };
 
 export default function LearnPage() {
@@ -66,7 +66,7 @@ export default function LearnPage() {
 
           return (
             <Link key={mod.id} href={`/learn/${mod.id}`} className="group block">
-              <Card className="flex h-full flex-col justify-between p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-500/40 hover:shadow-md">
+              <Card className="flex h-full flex-col justify-between p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-teal hover:shadow-md">
                 <div>
                   <div className="flex items-start justify-between gap-3">
                     <div

@@ -1,24 +1,30 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
+import { Manrope, Instrument_Sans, Red_Hat_Mono } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/components/providers/app-provider";
 
-const jakarta = Plus_Jakarta_Sans({
+const manrope = Manrope({
   subsets: ["latin"],
-  variable: "--font-jakarta",
-  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-manrope",
+  weight: ["700", "800"],
 });
 
-const jetbrains = JetBrains_Mono({
+const instrumentSans = Instrument_Sans({
   subsets: ["latin"],
-  variable: "--font-jetbrains",
-  weight: ["400", "500", "600"],
+  variable: "--font-instrument-sans",
+  weight: ["400", "500", "600", "700"],
+});
+
+const redHatMono = Red_Hat_Mono({
+  subsets: ["latin"],
+  variable: "--font-red-hat-mono",
+  weight: ["500"],
 });
 
 export const metadata: Metadata = {
-  title: "College Outliers — Learn, Play & Build Real Skills",
+  title: "College Outliers — Learn. Play. Grow.",
   description:
-    "Interactive learning platform for college students & freshers. Master Data Analytics through bite-sized lessons, quizzes, challenges, and games.",
+    "Discover new skills, solve exciting challenges, play educational games, and turn your learning journey into an achievement.",
 };
 
 export default function RootLayout({
@@ -29,7 +35,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body
-        className={`${jakarta.variable} ${jetbrains.variable} font-sans antialiased`}
+        className={`${manrope.variable} ${instrumentSans.variable} ${redHatMono.variable} bg-[#f4f6fa] text-[#15243b] antialiased`}
       >
         <AppProvider>{children}</AppProvider>
       </body>

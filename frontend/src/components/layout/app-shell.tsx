@@ -37,11 +37,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     href === "/dashboard" ? pathname === href : pathname.startsWith(href);
 
   return (
-    <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
+    <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] font-body">
       {/* Desktop Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-[var(--border)] bg-[var(--card)] md:flex">
         <div className="flex h-16 items-center px-5 border-b border-[var(--border)]">
-          <BrandLogo href="/dashboard" />
+          <BrandLogo href="/" />
         </div>
 
         <nav className="flex-1 space-y-1 p-3.5">
@@ -55,10 +55,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={href}
                 href={href}
                 className={cn(
-                  "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-all",
+                  "flex items-center gap-3 rounded-md px-3.5 py-2.5 text-[14px] font-label font-semibold transition-all duration-150",
                   active
-                    ? "bg-[var(--primary-soft)] text-[var(--primary)]"
-                    : "text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]"
+                    ? "bg-teal-container text-on-teal-container"
+                    : "text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-primary-navy dark:hover:text-white"
                 )}
               >
                 <Icon className="h-[18px] w-[18px]" />
@@ -70,21 +70,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Sidebar Level Card */}
         <div className="p-4 border-t border-[var(--border)]">
-          <div className="rounded-2xl bg-[var(--muted)]/80 p-3.5">
+          <div className="rounded-md bg-primary-navy p-4 text-white">
             <div className="flex items-center justify-between text-xs font-bold">
-              <span className="text-[var(--primary)]">
+              <span className="text-primary-teal">
                 Level {levelInfo.level}
               </span>
-              <span className="tabular-nums text-[var(--muted-foreground)]">
+              <span className="tabular-nums text-white/75">
                 {levelInfo.currentLevelXp}/{levelInfo.nextLevelXp} XP
               </span>
             </div>
-            <p className="mt-0.5 text-xs font-medium text-[var(--foreground)]">
+            <p className="mt-1 font-headline text-sm font-bold text-white">
               {levelInfo.title}
             </p>
-            <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[var(--card)]">
+            <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/15">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-500"
+                className="h-full rounded-full bg-primary-teal transition-all duration-500"
                 style={{ width: `${levelInfo.progress}%` }}
               />
             </div>
@@ -95,32 +95,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Content Area */}
       <div className="flex min-h-screen flex-col md:pl-64">
         {/* Topbar */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[var(--border)] bg-[var(--card)]/85 px-4 backdrop-blur-md md:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[var(--border)] bg-[var(--card)]/95 px-4 backdrop-blur-md md:px-8">
           <div className="flex items-center gap-3">
             <div className="md:hidden">
-              <BrandLogo href="/dashboard" />
+              <BrandLogo href="/" />
             </div>
-            <div className="hidden md:flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--muted)]/60 px-3 py-1 text-xs font-semibold text-[var(--muted-foreground)]">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              Track: <span className="text-[var(--foreground)]">{user.selectedCategory}</span>
+            <div className="hidden md:flex items-center gap-2 rounded-full border border-[var(--border)] bg-teal-container px-3 py-1 text-[12px] font-semibold text-on-teal-container">
+              <span className="h-2 w-2 rounded-full bg-teal-deep" />
+              Track: {user.selectedCategory}
             </div>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-bold text-amber-600 dark:text-amber-400 tabular-nums">
-              <Flame className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-orange-container px-3 py-1.5 text-[12px] font-semibold text-on-orange-container tabular-nums">
+              <Flame className="h-3.5 w-3.5 fill-current" />
               <span>{user.streak}d</span>
             </div>
 
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--primary-soft)] px-3 py-1.5 text-xs font-bold text-[var(--primary)] tabular-nums">
-              <Zap className="h-3.5 w-3.5 fill-indigo-500 text-indigo-500" />
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-purple-container px-3 py-1.5 text-[12px] font-semibold text-on-purple-container tabular-nums">
+              <Zap className="h-3.5 w-3.5 fill-current" />
               <span>{user.xp} XP</span>
             </div>
 
             <button
               onClick={toggleDarkMode}
               aria-label="Toggle dark mode"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] transition hover:bg-[var(--muted)] hover:text-[var(--foreground)] cursor-pointer"
+              className="flex h-9 w-9 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] transition hover:bg-[var(--muted)] hover:text-[var(--foreground)] cursor-pointer"
             >
               {user.darkMode ? (
                 <Sun className="h-4 w-4" />
@@ -131,7 +131,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <Link
               href="/profile"
-              className="hidden h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-xs font-bold text-white shadow-sm sm:flex"
+              className="hidden h-9 w-9 items-center justify-center rounded-md bg-primary-navy text-xs font-bold text-primary-teal sm:flex"
               title={user.name}
             >
               {user.name
@@ -158,9 +158,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               key={href}
               href={href}
               className={cn(
-                "flex flex-col items-center gap-1 rounded-xl px-2.5 py-1.5 text-[10px] font-semibold transition-colors",
+                "flex flex-col items-center gap-1 rounded-md px-2.5 py-1.5 text-[10px] font-semibold transition-colors",
                 active
-                  ? "text-[var(--primary)]"
+                  ? "text-on-teal-container bg-teal-container"
                   : "text-[var(--muted-foreground)]"
               )}
             >

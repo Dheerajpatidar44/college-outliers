@@ -61,8 +61,8 @@ export default function LeaderboardPage() {
             className={cn(
               "rounded-lg px-4 py-1.5 text-xs font-bold transition cursor-pointer",
               period === "weekly"
-                ? "bg-[var(--primary)] text-white"
-                : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                ? "bg-primary-navy text-white"
+                : "text-[var(--muted-foreground)] hover:text-primary-navy"
             )}
           >
             This Week
@@ -72,8 +72,8 @@ export default function LeaderboardPage() {
             className={cn(
               "rounded-lg px-4 py-1.5 text-xs font-bold transition cursor-pointer",
               period === "allTime"
-                ? "bg-[var(--primary)] text-white"
-                : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                ? "bg-primary-navy text-white"
+                : "text-[var(--muted-foreground)] hover:text-primary-navy"
             )}
           >
             All Time
@@ -123,7 +123,7 @@ export default function LeaderboardPage() {
               key={entry.id}
               className={cn(
                 "flex items-center justify-between gap-4 px-5 py-3.5 transition",
-                entry.isCurrentUser && "bg-[var(--primary-soft)]"
+                entry.isCurrentUser && "bg-teal-container text-on-teal-container"
               )}
             >
               <div className="flex items-center gap-3.5 min-w-0">

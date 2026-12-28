@@ -56,7 +56,7 @@ export default function ProfilePage() {
       <Card className="p-6 sm:p-8">
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
           <div className="flex items-center gap-4">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-xl font-extrabold text-white shadow-md">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md bg-primary-navy text-xl font-extrabold text-primary-teal shadow-sm">
               {user.name
                 .split(" ")
                 .map((n) => n[0])
@@ -134,7 +134,7 @@ export default function ProfilePage() {
                     className={cn(
                       "flex h-11 w-11 items-center justify-center rounded-2xl",
                       unlocked
-                        ? "bg-[var(--primary-soft)] text-[var(--primary)]"
+                        ? "bg-teal-container text-on-teal-container"
                         : "bg-[var(--muted)] text-[var(--muted-foreground)]"
                     )}
                   >

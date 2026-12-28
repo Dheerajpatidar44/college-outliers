@@ -131,7 +131,7 @@ export default function DashboardPage() {
             <span className="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
               Total XP
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-md bg-purple-container text-on-purple-container">
               <Zap className="h-4 w-4" />
             </span>
           </div>
@@ -149,8 +149,8 @@ export default function DashboardPage() {
             <span className="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
               Active Streak
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-amber-500">
-              <Flame className="h-4 w-4 fill-amber-500" />
+            <span className="flex h-8 w-8 items-center justify-center rounded-md bg-orange-container text-on-orange-container">
+              <Flame className="h-4 w-4 fill-current" />
             </span>
           </div>
           <p className="mt-3 text-3xl font-extrabold tabular-nums">
@@ -166,7 +166,7 @@ export default function DashboardPage() {
             <span className="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
               Lessons Done
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--secondary-soft)] text-emerald-500">
+            <span className="flex h-8 w-8 items-center justify-center rounded-md bg-teal-container text-on-teal-container">
               <BookOpen className="h-4 w-4" />
             </span>
           </div>
@@ -177,7 +177,7 @@ export default function DashboardPage() {
             </span>
           </p>
           <div className="mt-3 space-y-1.5">
-            <Progress value={overallProgress} indicatorClassName="bg-emerald-500" />
+            <Progress value={overallProgress} indicatorClassName="bg-purple-deep" />
             <p className="text-[11px] font-medium text-[var(--muted-foreground)]">
               {overallProgress}% track completed
             </p>
@@ -242,20 +242,20 @@ export default function DashboardPage() {
       <div className="grid gap-5 lg:grid-cols-12">
         <div className="space-y-5 lg:col-span-7">
           {/* Continue Module */}
-          <Card className="overflow-hidden border-indigo-500/20 bg-gradient-to-br from-indigo-600/5 via-transparent to-violet-600/5">
+          <Card className="overflow-hidden border-primary-navy/10 bg-primary-navy text-white">
             <CardHeader>
               <div className="flex items-center justify-between">
                 <Badge variant="default">Up Next</Badge>
-                <span className="text-xs font-semibold text-[var(--muted-foreground)]">
+                <span className="text-xs font-semibold text-white/70">
                   {nextModule.duration}
                 </span>
               </div>
-              <CardTitle className="mt-2 text-xl">{nextModule.title}</CardTitle>
-              <CardDescription>{nextModule.subtitle}</CardDescription>
+              <CardTitle className="mt-2 text-xl text-white">{nextModule.title}</CardTitle>
+              <CardDescription className="text-white/75">{nextModule.subtitle}</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--muted-foreground)]">
-                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+              <div className="flex items-center gap-2 text-xs font-semibold text-white/80">
+                <CheckCircle2 className="h-4 w-4 text-primary-teal" />
                 <span>
                   {
                     nextModule.lessons.filter((l) =>
@@ -335,9 +335,9 @@ export default function DashboardPage() {
             {leaderboardWithUser.map((entry, idx) => (
               <div
                 key={entry.id}
-                className={`flex items-center justify-between rounded-xl px-3 py-2.5 transition ${
+                className={`flex items-center justify-between rounded-md px-3 py-2.5 transition ${
                   entry.isCurrentUser
-                    ? "border border-indigo-500/30 bg-[var(--primary-soft)]"
+                    ? "bg-teal-container text-on-teal-container"
                     : "bg-[var(--muted)]/50"
                 }`}
               >

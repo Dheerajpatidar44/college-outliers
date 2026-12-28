@@ -16,14 +16,14 @@ export function Progress({
   return (
     <div
       className={cn(
-        "relative h-2.5 w-full overflow-hidden rounded-full bg-[var(--muted)]",
+        "relative h-2.5 w-full overflow-hidden rounded-full bg-light-surface-subtle dark:bg-[var(--muted)]",
         className
       )}
       {...props}
     >
       <div
         className={cn(
-          "h-full rounded-full bg-[var(--primary)] transition-all duration-500 ease-out",
+          "h-full rounded-full bg-primary-teal transition-all duration-500 ease-out",
           indicatorClassName
         )}
         style={{ width: `${clamped}%` }}
