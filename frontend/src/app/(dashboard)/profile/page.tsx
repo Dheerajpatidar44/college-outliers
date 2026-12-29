@@ -1,78 +1,68 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  Award,
   Flame,
   GraduationCap,
-  MapPin,
-  Rocket,
-  Shield,
-  Sparkles,
-  Target,
-  Trophy,
-  Zap,
-  Database,
   LogOut,
-  Lock,
+  Mail,
+  MapPin,
+  Trophy,
+  BookOpen,
 } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
-import { BADGES } from "@/data/mock-data";
-import { getLevelFromXp, cn } from "@/lib/utils";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
-import { Button } from "@/components/ui/button";
-
-const BADGE_ICONS = {
-  flame: Flame,
-  zap: Zap,
-  trophy: Trophy,
-  database: Database,
-  target: Target,
-  sparkles: Sparkles,
-  rocket: Rocket,
-  shield: Shield,
-};
+import { COURSES } from "@/data/courses";
+import { buildLeaderboard, getInitials } from "@/data/activity";
+import { Input } from "@/components/ui/input";
 
 export default function ProfilePage() {
-  const { user, logoutMock } = useApp();
-  const levelInfo = getLevelFromXp(user.xp);
+  const { user, updateProfile } = useApp();
+  const [name, setName] = useState(user.name);
+  const [college, setCollege] = useState(user.college);
+  const [city, setCity] = useState(user.city);
 
-  const isBadgeUnlocked = (id: string, defaultUnlocked?: boolean) => {
-    if (defaultUnlocked) return true;
-    if (id === "lesson-sprinter") return user.completedLessons.length >= 3;
-    if (id === "quiz-ace")
-      return Object.values(user.quizScores).some((s) => s >= 75);
-    if (id === "xp-legend") return user.xp >= 1000;
-    return false;
+  useEffect(() => {
+    setName(user.name);
+    setCollege(user.college);
+    setCity(user.city);
+  }, [user.name, user.college, user.city]);
+
+  const totalItems = COURSES[0].chapters.reduce(
+    (sum, ch) => sum + ch.items.length,
+    0
+  );
+  const rank =
+    buildLeaderboard(user, "weekly").findIndex((e) => e.isCurrentUser) + 1;
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateProfile({ name, college, city });
   };
 
   return (
     <div className="space-y-6">
-      {/* Profile Header Card */}
-      <Card className="p-6 sm:p-8">
-        <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
+      {/* Header Card */}
+      <section className="rounded-xl bg-[#05192D] p-6 text-white sm:p-7">
+        <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
           <div className="flex items-center gap-4">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md bg-primary-navy text-xl font-extrabold text-primary-teal shadow-sm">
-              {user.name
-                .split(" ")
-                .map((n) => n[0])
-                .join("")
-                .slice(0, 2)
-                .toUpperCase()}
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-[#03EF62] font-headline text-[18px] font-bold text-[#05192D]">
+              {getInitials(user.name)}
             </div>
             <div>
-              <h1 className="text-2xl font-extrabold tracking-tight">
+              <h1 className="font-headline text-[22px] font-bold leading-tight text-white">
                 {user.name}
               </h1>
-              <div className="mt-1 flex flex-wrap items-center gap-3 text-xs font-medium text-[var(--muted-foreground)]">
-                <span className="inline-flex items-center gap-1">
+              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-[#CBD5E1]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Mail className="h-3.5 w-3.5" />
+                  {user.email}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
                   <GraduationCap className="h-3.5 w-3.5" />
                   {user.college}
                 </span>
-                <span className="inline-flex items-center gap-1">
+                <span className="inline-flex items-center gap-1.5">
                   <MapPin className="h-3.5 w-3.5" />
                   {user.city}
                 </span>
@@ -80,83 +70,112 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <Link href="/login">
-            <Button variant="outline" size="sm" onClick={logoutMock}>
-              <LogOut className="h-4 w-4" />
-              Switch Account
-            </Button>
+          <Link
+            href="/login"
+            className="inline-flex items-center justify-center gap-2 self-start rounded-[6px] border border-white/25 px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-white/10 sm:self-auto"
+          >
+            <LogOut className="h-4 w-4" />
+            Log out
           </Link>
         </div>
+      </section>
 
-        {/* Level Progress */}
-        <div className="mt-6 rounded-2xl bg-[var(--muted)]/60 p-4">
-          <div className="flex items-center justify-between text-xs font-bold">
-            <span className="text-[var(--primary)]">
-              Level {levelInfo.level} · {levelInfo.title}
-            </span>
-            <span className="tabular-nums text-[var(--muted-foreground)]">
-              {user.xp} Total XP ({levelInfo.currentLevelXp}/
-              {levelInfo.nextLevelXp})
-            </span>
-          </div>
-          <Progress value={levelInfo.progress} className="mt-2.5" />
+      {/* Stats Strip */}
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div className="rounded-lg border border-[#E2E8F0] bg-white p-4 dark:border-slate-800 dark:bg-[#111827]">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#64748B] dark:text-slate-400">
+            Points
+          </p>
+          <p className="mt-1.5 flex items-center gap-1.5 font-headline text-[22px] font-bold text-[#05192D] tabular-nums dark:text-white">
+            <Trophy className="h-4 w-4 text-[#059669] dark:text-[#03EF62]" />
+            {user.points}
+          </p>
         </div>
-      </Card>
-
-      {/* Badges Grid */}
-      <div>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="flex items-center gap-2 text-lg font-extrabold tracking-tight">
-            <Award className="h-5 w-5 text-amber-500" />
-            Badges & Achievements
-          </h2>
-          <Badge variant="default">
-            {BADGES.filter((b) => isBadgeUnlocked(b.id, b.unlockedByDefault)).length}
-            /{BADGES.length} Unlocked
-          </Badge>
+        <div className="rounded-lg border border-[#E2E8F0] bg-white p-4 dark:border-slate-800 dark:bg-[#111827]">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#64748B] dark:text-slate-400">
+            Streak
+          </p>
+          <p className="mt-1.5 flex items-center gap-1.5 font-headline text-[22px] font-bold text-[#05192D] tabular-nums dark:text-white">
+            <Flame className="h-4 w-4 fill-[#EA580C] text-[#EA580C] dark:fill-amber-400 dark:text-amber-400" />
+            {user.streak}d
+          </p>
         </div>
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {BADGES.map((badge) => {
-            const unlocked = isBadgeUnlocked(badge.id, badge.unlockedByDefault);
-            const Icon = BADGE_ICONS[badge.icon];
-            return (
-              <Card
-                key={badge.id}
-                className={cn(
-                  "p-5 transition",
-                  !unlocked && "opacity-65 grayscale-[0.5]"
-                )}
-              >
-                <div className="flex items-start justify-between">
-                  <div
-                    className={cn(
-                      "flex h-11 w-11 items-center justify-center rounded-2xl",
-                      unlocked
-                        ? "bg-teal-container text-on-teal-container"
-                        : "bg-[var(--muted)] text-[var(--muted-foreground)]"
-                    )}
-                  >
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  {unlocked ? (
-                    <Badge variant="emerald">Unlocked</Badge>
-                  ) : (
-                    <Lock className="h-4 w-4 text-[var(--muted-foreground)]" />
-                  )}
-                </div>
-                <h3 className="mt-3 text-base font-bold">{badge.title}</h3>
-                <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground)]">
-                  {badge.description}
-                </p>
-                <p className="mt-3 text-[11px] font-semibold text-[var(--primary)]">
-                  Goal: {badge.requirement}
-                </p>
-              </Card>
-            );
-          })}
+        <div className="rounded-lg border border-[#E2E8F0] bg-white p-4 dark:border-slate-800 dark:bg-[#111827]">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#64748B] dark:text-slate-400">
+            Completed
+          </p>
+          <p className="mt-1.5 flex items-center gap-1.5 font-headline text-[22px] font-bold text-[#05192D] tabular-nums dark:text-white">
+            <BookOpen className="h-4 w-4 text-[#05192D] dark:text-slate-300" />
+            {user.completedIds.length}/{totalItems}
+          </p>
+        </div>
+        <div className="rounded-lg border border-[#E2E8F0] bg-white p-4 dark:border-slate-800 dark:bg-[#111827]">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#64748B] dark:text-slate-400">
+            Rank
+          </p>
+          <p className="mt-1.5 font-headline text-[22px] font-bold text-[#05192D] tabular-nums dark:text-white">
+            #{rank}
+          </p>
         </div>
       </div>
+
+      {/* Edit Profile Form */}
+      <form
+        onSubmit={handleSave}
+        className="max-w-xl space-y-4 rounded-lg border border-[#E2E8F0] bg-white p-6 dark:border-slate-800 dark:bg-[#111827]"
+      >
+        <div className="border-b border-[#EDF2F7] pb-3 dark:border-slate-800">
+          <h2 className="font-headline text-[16px] font-bold text-[#05192D] dark:text-white">
+            Account Details
+          </h2>
+          <p className="text-[12.5px] text-[#64748B] dark:text-slate-400">
+            Update how your profile appears on the leaderboard.
+          </p>
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="text-[12px] font-semibold text-[#05192D] dark:text-slate-200">
+            Full Name
+          </label>
+          <Input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+          />
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <label className="text-[12px] font-semibold text-[#05192D] dark:text-slate-200">
+              College
+            </label>
+            <Input
+              value={college}
+              onChange={(e) => setCollege(e.target.value)}
+              required
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-[12px] font-semibold text-[#05192D] dark:text-slate-200">
+              City
+            </label>
+            <Input
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              required
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end pt-2">
+          <button
+            type="submit"
+            className="rounded-[6px] bg-[#03EF62] px-5 py-2 text-[13px] font-bold text-[#05192D] transition hover:bg-[#02D958] cursor-pointer"
+          >
+            Save Changes
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

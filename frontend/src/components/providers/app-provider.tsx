@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import type { UserState } from "@/types";
 
-const STORAGE_KEY = "college-outliers-state-v2";
+const STORAGE_KEY = "college-outliers-state-v3";
 
 const DEFAULT_STATE: UserState = {
   isAuthenticated: true,
@@ -11,30 +11,28 @@ const DEFAULT_STATE: UserState = {
   email: "aarav@collegeoutliers.in",
   college: "LNCT Bhopal",
   city: "Bhopal",
-  selectedCategory: "Data Analytics",
-  xp: 620,
-  streak: 6,
-  completedLessons: ["foundations-1", "foundations-2", "excel-1"],
-  quizScores: { "quiz-foundations": 100 },
+  points: 120,
+  streak: 3,
+  completedIds: ["ch1-l1", "ch1-l2"],
   darkMode: false,
 };
 
 interface AppContextValue {
   user: UserState;
   hydrated: boolean;
-  addXp: (amount: number) => void;
-  completeLesson: (lessonId: string, xp: number) => boolean;
-  recordQuizScore: (quizId: string, scorePercent: number, xp: number) => void;
   toggleDarkMode: () => void;
+  completeCourseItem: (itemId: string, rewardPoints: number) => void;
+  updateProfile: (payload: {
+    name: string;
+    college: string;
+    city: string;
+  }) => void;
   loginMock: (payload: {
     name?: string;
     email: string;
     college?: string;
     city?: string;
   }) => void;
-  logoutMock: () => void;
-  toast: { message: string; accent: "emerald" | "indigo" | "amber" } | null;
-  clearToast: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -42,7 +40,7 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserState>(DEFAULT_STATE);
   const [hydrated, setHydrated] = useState(false);
-  const [toast, setToast] = useState<AppContextValue["toast"]>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -72,51 +70,41 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user, hydrated]);
 
-  const showToast = (
-    message: string,
-    accent: "emerald" | "indigo" | "amber" = "emerald"
-  ) => {
-    setToast({ message, accent });
+  const showToast = (message: string) => {
+    setToast(message);
     window.setTimeout(() => {
-      setToast((prev) => (prev?.message === message ? null : prev));
+      setToast((prev) => (prev === message ? null : prev));
     }, 3200);
-  };
-
-  const addXp = (amount: number) => {
-    setUser((prev) => ({ ...prev, xp: prev.xp + amount }));
-  };
-
-  const completeLesson = (lessonId: string, xp: number) => {
-    if (user.completedLessons.includes(lessonId)) return false;
-    setUser((prev) => ({
-      ...prev,
-      xp: prev.xp + xp,
-      completedLessons: [...prev.completedLessons, lessonId],
-    }));
-    showToast(`Lesson completed! +${xp} XP earned`, "emerald");
-    return true;
-  };
-
-  const recordQuizScore = (quizId: string, scorePercent: number, xp: number) => {
-    setUser((prev) => {
-      const prevBest = prev.quizScores[quizId] ?? -1;
-      const shouldReward = scorePercent >= 50 && xp > 0;
-      return {
-        ...prev,
-        xp: shouldReward ? prev.xp + xp : prev.xp,
-        quizScores: {
-          ...prev.quizScores,
-          [quizId]: Math.max(prevBest, scorePercent),
-        },
-      };
-    });
-    if (scorePercent >= 50 && xp > 0) {
-      showToast(`Quiz finished (${scorePercent}%)! +${xp} XP`, "indigo");
-    }
   };
 
   const toggleDarkMode = () => {
     setUser((prev) => ({ ...prev, darkMode: !prev.darkMode }));
+  };
+
+  const completeCourseItem = (itemId: string, rewardPoints: number) => {
+    setUser((prev) => {
+      if (prev.completedIds.includes(itemId)) return prev;
+      return {
+        ...prev,
+        points: prev.points + rewardPoints,
+        completedIds: [...prev.completedIds, itemId],
+      };
+    });
+    showToast(`Completed! +${rewardPoints} pts earned`);
+  };
+
+  const updateProfile = (payload: {
+    name: string;
+    college: string;
+    city: string;
+  }) => {
+    setUser((prev) => ({
+      ...prev,
+      name: payload.name.trim() || prev.name,
+      college: payload.college.trim() || prev.college,
+      city: payload.city.trim() || prev.city,
+    }));
+    showToast("Profile updated");
   };
 
   const loginMock = (payload: {
@@ -133,11 +121,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       college: payload.college?.trim() || prev.college,
       city: payload.city?.trim() || prev.city,
     }));
-    showToast(`Welcome back, ${payload.name?.trim() || user.name.split(" ")[0]}!`, "indigo");
-  };
-
-  const logoutMock = () => {
-    setUser((prev) => ({ ...prev, isAuthenticated: false }));
+    showToast(
+      `Welcome back, ${(payload.name?.trim() || user.name).split(" ")[0]}!`
+    );
   };
 
   return (
@@ -145,29 +131,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         hydrated,
-        addXp,
-        completeLesson,
-        recordQuizScore,
         toggleDarkMode,
+        completeCourseItem,
+        updateProfile,
         loginMock,
-        logoutMock,
-        toast,
-        clearToast: () => setToast(null),
       }}
     >
       {children}
       {toast && (
         <div className="fixed bottom-20 right-4 z-50 md:bottom-6 md:right-6">
-          <div
-            className={`flex items-center gap-2.5 rounded-md border px-4 py-3 text-sm font-semibold shadow-lg transition-all ${
-              toast.accent === "emerald"
-                ? "border-primary-teal/40 bg-primary-navy text-primary-teal"
-                : toast.accent === "amber"
-                  ? "border-accent-orange/40 bg-orange-container text-on-orange-container"
-                  : "border-purple-deep/30 bg-purple-deep text-white"
-            }`}
-          >
-            <span>{toast.message}</span>
+          <div className="flex items-center gap-2 rounded-md border border-[#03EF62]/40 bg-[#05192D] px-4 py-2.5 text-[13px] font-semibold text-white shadow-lg">
+            <span className="h-2 w-2 rounded-full bg-[#03EF62]" />
+            <span>{toast}</span>
           </div>
         </div>
       )}

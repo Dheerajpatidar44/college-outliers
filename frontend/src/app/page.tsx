@@ -30,35 +30,35 @@ const CATEGORIES = [
     desc: "Formulas, Pivot Tables & XLOOKUP",
     icon: Table2,
     iconBox: "bg-[#E3FBF7] text-[#003732]",
-    href: "/learn/excel-spreadsheets",
+    href: "/courses",
   },
   {
     title: "SQL",
     desc: "Queries, JOINs & Window Functions",
     icon: Database,
     iconBox: "bg-[#F3EEFF] text-[#280D98]",
-    href: "/learn/sql-basics",
+    href: "/courses",
   },
   {
     title: "Python",
     desc: "Pandas, NumPy & Data Cleaning",
     icon: Code2,
     iconBox: "bg-[#FFF3E4] text-[#4D2700]",
-    href: "/learn/python-for-data",
+    href: "/courses",
   },
   {
     title: "Power BI",
     desc: "DAX, Data Modeling & Reports",
     icon: LineChart,
     iconBox: "bg-[#E3FBF7] text-[#003732]",
-    href: "/learn/data-visualization",
+    href: "/courses",
   },
   {
     title: "Data Visualization",
     desc: "Storytelling & Chart Selection",
     icon: PieChart,
     iconBox: "bg-[#F3EEFF] text-[#280D98]",
-    href: "/learn/data-visualization",
+    href: "/courses",
   },
 ];
 
@@ -72,7 +72,7 @@ const LEARNING_PATHS = [
     xp: "+600 XP",
     cta: "Enroll Free",
     ctaClass: "bg-[#101D35] text-white",
-    href: "/learn/excel-spreadsheets",
+    href: "/courses",
   },
   {
     badge: "Beginner",
@@ -83,7 +83,7 @@ const LEARNING_PATHS = [
     xp: "+850 XP",
     cta: "Continue (65%)",
     ctaClass: "bg-[#62D6C8] text-[#00201D]",
-    href: "/learn/sql-basics",
+    href: "/courses",
   },
   {
     badge: "Intermediate",
@@ -94,7 +94,7 @@ const LEARNING_PATHS = [
     xp: "+1,100 XP",
     cta: "Enroll Free",
     ctaClass: "bg-[#101D35] text-white",
-    href: "/learn/python-for-data",
+    href: "/courses",
   },
 ];
 
@@ -264,11 +264,11 @@ export default function LandingPage() {
                   <span>Start Learning</span>
                 </Link>
                 <Link
-                  href="/quizzes"
+                  href="/courses"
                   className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-white text-[#101D35] border border-[#CBD5E1] text-[14px] font-semibold hover:bg-[#EDF0F7] transition-colors"
                 >
                   <BrainCircuit className="h-4 w-4 text-[#584BC6]" aria-hidden="true" />
-                  <span>Explore Quizzes</span>
+                  <span>Explore Courses</span>
                 </Link>
               </div>
 
@@ -382,7 +382,7 @@ export default function LandingPage() {
               </p>
             </div>
             <Link
-              href="/learn"
+              href="/courses"
               className="text-[14px] font-semibold text-[#003732] hover:underline inline-flex items-center gap-1"
             >
               <span>View All Courses</span>
