@@ -98,3 +98,161 @@ body {
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+/* Shared native reading styles for Tiptap editor & Student Course Viewer */
+.lesson-prose {
+  font-size: 15px;
+  line-height: 1.72;
+  color: #1e293b;
+}
+
+.dark .lesson-prose {
+  color: #e2e8f0;
+}
+
+.lesson-prose > * + * {
+  margin-top: 0.9rem;
+}
+
+.lesson-prose h1 {
+  font-family: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  font-size: 1.65rem;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: #05192d;
+  margin-top: 1.5rem;
+}
+
+.lesson-prose h2 {
+  font-family: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  color: #05192d;
+  margin-top: 1.4rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid #edf2f7;
+}
+
+.lesson-prose h3 {
+  font-family: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #05192d;
+  margin-top: 1.1rem;
+}
+
+.dark .lesson-prose h1,
+.dark .lesson-prose h2,
+.dark .lesson-prose h3 {
+  color: #ffffff;
+  border-color: #1e293b;
+}
+
+.lesson-prose strong {
+  font-weight: 700;
+  color: #05192d;
+}
+
+.dark .lesson-prose strong {
+  color: #ffffff;
+}
+
+.lesson-prose ul {
+  list-style-type: disc;
+  padding-left: 1.4rem;
+}
+
+.lesson-prose ol {
+  list-style-type: decimal;
+  padding-left: 1.4rem;
+}
+
+.lesson-prose li + li {
+  margin-top: 0.35rem;
+}
+
+.lesson-prose code {
+  font-family: var(--font-red-hat-mono), ui-monospace, monospace;
+  font-size: 0.88em;
+  background-color: #edf0f7;
+  color: #05192d;
+  padding: 0.15rem 0.4rem;
+  border-radius: 4px;
+}
+
+.dark .lesson-prose code {
+  background-color: #1e293b;
+  color: #03ef62;
+}
+
+.lesson-prose pre {
+  background-color: #05192d;
+  color: #03ef62;
+  padding: 0.9rem 1rem;
+  border-radius: 8px;
+  overflow-x: auto;
+  font-family: var(--font-red-hat-mono), ui-monospace, monospace;
+  font-size: 0.875rem;
+}
+
+.lesson-prose pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+
+.lesson-prose blockquote {
+  border-left: 3px solid #03ef62;
+  background-color: #e3f9f1;
+  color: #053b2c;
+  padding: 0.75rem 1rem;
+  border-radius: 0 8px 8px 0;
+  font-size: 0.93rem;
+}
+
+.dark .lesson-prose blockquote {
+  background-color: rgba(16, 185, 129, 0.12);
+  color: #d1fae5;
+}
+
+.lesson-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 1rem;
+  margin-bottom: 1rem;
+  font-size: 0.875rem;
+}
+
+.lesson-prose th,
+.lesson-prose td {
+  border: 1px solid #cbd5e1;
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.dark .lesson-prose th,
+.dark .lesson-prose td {
+  border-color: #334155;
+}
+
+.lesson-prose th p,
+.lesson-prose td p {
+  margin: 0;
+}
+
+.lesson-prose th:not([style*="background-color"]) {
+  font-weight: 700;
+}
+
+.lesson-prose .ProseMirror {
+  outline: none;
+  min-height: 280px;
+}
+
+.lesson-prose .selectedCell {
+  background-color: rgba(3, 239, 98, 0.18) !important;
+}

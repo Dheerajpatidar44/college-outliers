@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -10,19 +10,31 @@ import {
   Users,
 } from "lucide-react";
 import { COHORT_PROGRAMS } from "@/data/program-manager";
-import { useContent } from "@/components/providers/content-provider";
+import { api } from "@/lib/api";
 
 export default function ProgramManagerOverviewPage() {
-  const { courses } = useContent();
+  const [publishedCourses, setPublishedCourses] = useState<number | null>(null);
   const activeCohorts = COHORT_PROGRAMS.filter((c) => c.status === "Active");
   const totalStudents = COHORT_PROGRAMS.reduce((s, c) => s + c.students, 0);
   const avgCompletion = Math.round(
     activeCohorts.reduce((s, c) => s + c.completionRate, 0) /
       Math.max(1, activeCohorts.length)
   );
-  const publishedCourses = courses.filter(
-    (c) => (c.status ?? "Published") === "Published"
-  ).length;
+
+  useEffect(() => {
+    let active = true;
+    api
+      .listStudentCourses()
+      .then((data) => {
+        if (active) setPublishedCourses(data.length);
+      })
+      .catch(() => {
+        if (active) setPublishedCourses(0);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -107,7 +119,7 @@ export default function ProgramManagerOverviewPage() {
             <BookOpen className="h-4 w-4 text-[#584BC6] dark:text-indigo-400" />
           </div>
           <p className="mt-2.5 font-headline text-[26px] font-bold leading-none tabular-nums">
-            {publishedCourses}
+            {publishedCourses === null ? "—" : publishedCourses}
           </p>
           <Link
             href="/content-manager/courses"

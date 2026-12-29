@@ -2,36 +2,38 @@
 
 import React, { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import type { CourseData } from "@/data/courses";
-import type {
-  CourseCategory,
-  CourseStatus,
-} from "@/components/providers/content-provider";
+import type { CourseStatus, CourseSummaryDto } from "@/types/course";
 import { Input } from "@/components/ui/input";
+
+export interface CourseFormValues {
+  title: string;
+  category: string;
+  level: string;
+  description: string;
+  status: CourseStatus;
+  total_days: number;
+}
 
 interface CourseModalProps {
   open: boolean;
-  editingCourse: CourseData | null;
+  editingCourse: CourseSummaryDto | null;
+  saving?: boolean;
   onClose: () => void;
-  onSubmit: (payload: {
-    title: string;
-    category: CourseCategory;
-    level: string;
-    description: string;
-    status: CourseStatus;
-  }) => void;
+  onSubmit: (payload: CourseFormValues) => Promise<void> | void;
 }
 
 export function CourseModal({
   open,
   editingCourse,
+  saving = false,
   onClose,
   onSubmit,
 }: CourseModalProps) {
   const [title, setTitle] = useState("");
-  const [category, setCategory] = useState<CourseCategory>("Excel");
+  const [category, setCategory] = useState("Excel");
   const [level, setLevel] = useState("Basic");
-  const [status, setStatus] = useState<CourseStatus>("Draft");
+  const [status, setStatus] = useState<CourseStatus>("draft");
+  const [totalDays, setTotalDays] = useState(16);
   const [description, setDescription] = useState("");
 
   useEffect(() => {
@@ -40,24 +42,32 @@ export function CourseModal({
       setTitle(editingCourse.title);
       setCategory(editingCourse.category);
       setLevel(editingCourse.level);
-      setStatus(editingCourse.status ?? "Published");
+      setStatus(editingCourse.status);
+      setTotalDays(editingCourse.total_days || 0);
       setDescription(editingCourse.description);
     } else {
       setTitle("");
       setCategory("Excel");
       setLevel("Basic");
-      setStatus("Draft");
+      setStatus("draft");
+      setTotalDays(16);
       setDescription("");
     }
   }, [open, editingCourse]);
 
   if (!open) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !description.trim()) return;
-    onSubmit({ title, category, level, description, status });
-    onClose();
+    await onSubmit({
+      title: title.trim(),
+      category: category.trim() || "Excel",
+      level: level.trim() || "Basic",
+      description: description.trim(),
+      status,
+      total_days: Number(totalDays) || 0,
+    });
   };
 
   return (
@@ -70,8 +80,8 @@ export function CourseModal({
             </h2>
             <p className="text-[12px] text-[#64748B] dark:text-slate-400">
               {editingCourse
-                ? "Update course metadata and publishing status."
-                : "Add a new course to the student catalog."}
+                ? "Update course details and publishing status."
+                : "Create a course and scaffold its Day-wise slots automatically."}
             </p>
           </div>
           <button
@@ -92,7 +102,7 @@ export function CourseModal({
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. PivotTables Mastery in Excel"
+              placeholder="e.g. Data Analysis in Excel"
               required
             />
           </div>
@@ -104,11 +114,14 @@ export function CourseModal({
               </label>
               <select
                 value={category}
-                onChange={(e) => setCategory(e.target.value as CourseCategory)}
+                onChange={(e) => setCategory(e.target.value)}
                 className="h-10 w-full rounded-[6px] border border-[#CBD5E1] bg-white px-3 text-[13px] font-medium text-[#05192D] outline-none focus:border-[#05192D] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
               >
                 <option value="Excel">Excel</option>
                 <option value="Sheets">Sheets</option>
+                <option value="SQL">SQL</option>
+                <option value="Python">Python</option>
+                <option value="Power BI">Power BI</option>
               </select>
             </div>
 
@@ -136,11 +149,29 @@ export function CourseModal({
                 onChange={(e) => setStatus(e.target.value as CourseStatus)}
                 className="h-10 w-full rounded-[6px] border border-[#CBD5E1] bg-white px-3 text-[13px] font-medium text-[#05192D] outline-none focus:border-[#05192D] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
               >
-                <option value="Draft">Draft</option>
-                <option value="Published">Published</option>
+                <option value="draft">Draft</option>
+                <option value="published">Published</option>
               </select>
             </div>
           </div>
+
+          {!editingCourse && (
+            <div className="space-y-1.5">
+              <label className="text-[12px] font-semibold text-[#05192D] dark:text-slate-200">
+                Initial Day Slots (0–60)
+              </label>
+              <Input
+                type="number"
+                min={0}
+                max={60}
+                value={totalDays}
+                onChange={(e) => setTotalDays(Number(e.target.value))}
+              />
+              <p className="text-[11.5px] text-[#64748B] dark:text-slate-400">
+                Example: enter 16 to pre-create Day 1 to Day 16 upload slots.
+              </p>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <label className="text-[12px] font-semibold text-[#05192D] dark:text-slate-200">
@@ -151,7 +182,7 @@ export function CourseModal({
               onChange={(e) => setDescription(e.target.value)}
               rows={3}
               required
-              placeholder="Write a concise 1–2 sentence overview shown on the course card."
+              placeholder="Write a concise 1–2 sentence overview shown on the student course card."
               className="w-full rounded-[6px] border border-[#CBD5E1] bg-white px-3 py-2 text-[13.5px] text-[#05192D] outline-none placeholder:text-[#94A3B8] focus:border-[#05192D] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
             />
           </div>
@@ -166,9 +197,14 @@ export function CourseModal({
             </button>
             <button
               type="submit"
-              className="rounded-[6px] bg-[#03EF62] px-5 py-2 text-[13px] font-bold text-[#05192D] transition hover:bg-[#02D958] cursor-pointer"
+              disabled={saving}
+              className="rounded-[6px] bg-[#03EF62] px-5 py-2 text-[13px] font-bold text-[#05192D] transition hover:bg-[#02D958] disabled:opacity-50 cursor-pointer"
             >
-              {editingCourse ? "Save Changes" : "Create Course"}
+              {saving
+                ? "Saving..."
+                : editingCourse
+                  ? "Save Changes"
+                  : "Create Course"}
             </button>
           </div>
         </form>

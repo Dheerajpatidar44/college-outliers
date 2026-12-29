@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -11,35 +11,37 @@ import {
   Plus,
   UploadCloud,
 } from "lucide-react";
-import { useContent } from "@/components/providers/content-provider";
+import { api } from "@/lib/api";
+import type { CourseSummaryDto } from "@/types/course";
 
 export default function ContentManagerOverviewPage() {
-  const { courses, materials } = useContent();
+  const [courses, setCourses] = useState<CourseSummaryDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const totalChapters = courses.reduce(
-    (sum, course) => sum + course.chapters.length,
-    0
-  );
-  const totalLessons = courses.reduce(
-    (sum, course) =>
-      sum +
-      course.chapters.reduce(
-        (cSum, ch) =>
-          cSum + ch.items.filter((item) => item.type === "lesson").length,
-        0
-      ),
-    0
-  );
-  const totalQuizzes = courses.reduce(
-    (sum, course) =>
-      sum +
-      course.chapters.reduce(
-        (cSum, ch) =>
-          cSum + ch.items.filter((item) => item.type === "quiz").length,
-        0
-      ),
-    0
-  );
+  useEffect(() => {
+    let active = true;
+    api
+      .listCourses()
+      .then((data) => {
+        if (active) setCourses(data);
+      })
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : "Failed to load courses");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const totalDays = courses.reduce((sum, c) => sum + c.days_count, 0);
+  const totalLessons = courses.reduce((sum, c) => sum + c.lessons_count, 0);
+  const totalQuizzes = courses.reduce((sum, c) => sum + c.quizzes_count, 0);
+  const totalMaterials = courses.reduce((sum, c) => sum + c.materials_count, 0);
+  const publishedCount = courses.filter((c) => c.status === "published").length;
 
   return (
     <div className="space-y-6">
@@ -51,11 +53,12 @@ export default function ContentManagerOverviewPage() {
               Content Manager Studio
             </span>
             <h1 className="font-headline text-[26px] font-bold leading-tight tracking-[-0.02em] text-white sm:text-[28px]">
-              Manage Courses &amp; Learning Material
+              Manage Courses &amp; Day-wise Material
             </h1>
             <p className="text-[14px] leading-[1.6] text-[#CBD5E1]">
-              Create, update, publish, or remove courses, chapters, quizzes, and
-              downloadable practice files from one place.
+              Create courses, bulk-upload Day 1–16 Handout &amp; Quiz PDFs or
+              Word docs, verify quiz answer keys, and publish directly to Neon
+              PostgreSQL.
             </p>
           </div>
 
@@ -72,11 +75,18 @@ export default function ContentManagerOverviewPage() {
               className="inline-flex items-center gap-1.5 rounded-[6px] border border-white/25 px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-white/10"
             >
               <UploadCloud className="h-4 w-4" />
-              Upload Material
+              Bulk Upload
             </Link>
           </div>
         </div>
       </section>
+
+      {error && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] font-medium text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
+          Could not reach backend API: {error}. Make sure FastAPI is running on
+          port 8000 and Neon `DATABASE_URL` is configured.
+        </div>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -88,23 +98,22 @@ export default function ContentManagerOverviewPage() {
             <BookOpen className="h-4 w-4 text-[#059669] dark:text-[#03EF62]" />
           </div>
           <p className="mt-2.5 font-headline text-[26px] font-bold leading-none tabular-nums">
-            {courses.length}
+            {loading ? "—" : courses.length}
           </p>
           <p className="mt-2 text-[12px] text-[#5B6B7F] dark:text-slate-400">
-            {courses.filter((c) => (c.status ?? "Published") === "Published").length}{" "}
-            published
+            {publishedCount} published
           </p>
         </div>
 
         <div className="rounded-lg border border-[#E2E8F0] bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
           <div className="flex items-center justify-between">
             <span className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#64748B] dark:text-slate-400">
-              Chapters
+              Day Slots
             </span>
             <Layers className="h-4 w-4 text-[#05192D] dark:text-slate-300" />
           </div>
           <p className="mt-2.5 font-headline text-[26px] font-bold leading-none tabular-nums">
-            {totalChapters}
+            {loading ? "—" : totalDays}
           </p>
           <p className="mt-2 text-[12px] text-[#5B6B7F] dark:text-slate-400">
             Across all courses
@@ -114,15 +123,15 @@ export default function ContentManagerOverviewPage() {
         <div className="rounded-lg border border-[#E2E8F0] bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
           <div className="flex items-center justify-between">
             <span className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#64748B] dark:text-slate-400">
-              Lessons
+              Parsed Lessons
             </span>
             <FileText className="h-4 w-4 text-[#059669] dark:text-[#03EF62]" />
           </div>
           <p className="mt-2.5 font-headline text-[26px] font-bold leading-none tabular-nums">
-            {totalLessons}
+            {loading ? "—" : totalLessons}
           </p>
           <p className="mt-2 text-[12px] text-[#5B6B7F] dark:text-slate-400">
-            Text lessons live
+            {totalMaterials} uploaded files
           </p>
         </div>
 
@@ -134,10 +143,10 @@ export default function ContentManagerOverviewPage() {
             <HelpCircle className="h-4 w-4 text-[#584BC6] dark:text-indigo-400" />
           </div>
           <p className="mt-2.5 font-headline text-[26px] font-bold leading-none tabular-nums">
-            {totalQuizzes}
+            {loading ? "—" : totalQuizzes}
           </p>
           <p className="mt-2 text-[12px] text-[#5B6B7F] dark:text-slate-400">
-            {materials.length} uploaded files
+            Auto-extracted MCQs
           </p>
         </div>
       </div>
@@ -156,14 +165,30 @@ export default function ContentManagerOverviewPage() {
               Open manager →
             </Link>
           </div>
-          <div className="divide-y divide-[#EDF2F7] dark:divide-slate-800">
-            {courses.map((course) => {
-              const status = course.status ?? "Published";
-              const itemCount = course.chapters.reduce(
-                (s, ch) => s + ch.items.length,
-                0
-              );
-              return (
+
+          {loading ? (
+            <p className="px-5 py-8 text-center text-[13px] text-[#64748B]">
+              Loading courses...
+            </p>
+          ) : courses.length === 0 ? (
+            <div className="px-5 py-10 text-center">
+              <p className="font-headline text-[15px] font-bold text-[#05192D] dark:text-white">
+                No courses created yet
+              </p>
+              <p className="mt-1 text-[13px] text-[#64748B] dark:text-slate-400">
+                Create your first course and bulk-upload your Day 1–16 PDFs.
+              </p>
+              <Link
+                href="/content-manager/courses"
+                className="mt-4 inline-flex items-center gap-1.5 rounded-[6px] bg-[#03EF62] px-4 py-2 text-[13px] font-bold text-[#05192D]"
+              >
+                <Plus className="h-4 w-4" />
+                Create Course
+              </Link>
+            </div>
+          ) : (
+            <div className="divide-y divide-[#EDF2F7] dark:divide-slate-800">
+              {courses.map((course) => (
                 <div
                   key={course.id}
                   className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
@@ -172,80 +197,61 @@ export default function ContentManagerOverviewPage() {
                     <p className="truncate text-[14px] font-semibold text-[#05192D] dark:text-white">
                       {course.title}
                     </p>
-                    <p className="text-[12px] text-[#64748B] dark:text-slate-400 tabular-nums">
-                      {course.category} · {course.level} ·{" "}
-                      {course.chapters.length} chapters · {itemCount} items
+                    <p className="text-[12px] text-[#64748B] tabular-nums dark:text-slate-400">
+                      {course.category} · {course.level} · {course.days_count}{" "}
+                      days · {course.lessons_count} lessons ·{" "}
+                      {course.quizzes_count} quizzes
                     </p>
                   </div>
                   <div className="flex items-center gap-2.5">
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                        status === "Published"
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
+                        course.status === "published"
                           ? "bg-[#E3F9F1] text-[#053B2C] dark:bg-emerald-500/15 dark:text-[#03EF62]"
                           : "bg-[#FFF3E4] text-[#9A3412] dark:bg-amber-500/15 dark:text-amber-300"
                       }`}
                     >
-                      {status}
+                      {course.status}
                     </span>
                     <Link
-                      href="/content-manager/courses"
+                      href={`/content-manager/courses/${course.id}`}
                       className="rounded-[4px] border border-[#CBD5E1] px-2.5 py-1 text-[12px] font-semibold text-[#05192D] transition hover:bg-[#F1F5F9] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                     >
-                      Edit
+                      Open Studio
                     </Link>
                   </div>
                 </div>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
 
-        <section className="space-y-4 lg:col-span-4">
-          <div className="rounded-lg border border-[#E2E8F0] bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
-            <h2 className="font-headline text-[15px] font-bold text-[#05192D] dark:text-white">
-              Quick Actions
-            </h2>
-            <div className="mt-3 space-y-2">
-              <Link
-                href="/content-manager/courses"
-                className="flex items-center justify-between rounded-[6px] border border-[#E2E8F0] px-3.5 py-2.5 text-[13px] font-semibold text-[#05192D] transition hover:bg-[#F8FAFC] dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800"
-              >
-                <span>Add / Edit Courses</span>
-                <ArrowRight className="h-4 w-4 text-[#64748B]" />
-              </Link>
-              <Link
-                href="/content-manager/upload"
-                className="flex items-center justify-between rounded-[6px] border border-[#E2E8F0] px-3.5 py-2.5 text-[13px] font-semibold text-[#05192D] transition hover:bg-[#F8FAFC] dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800"
-              >
-                <span>Upload Practice Files</span>
-                <ArrowRight className="h-4 w-4 text-[#64748B]" />
-              </Link>
-              <Link
-                href="/courses"
-                className="flex items-center justify-between rounded-[6px] border border-[#E2E8F0] px-3.5 py-2.5 text-[13px] font-semibold text-[#05192D] transition hover:bg-[#F8FAFC] dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800"
-              >
-                <span>Preview Student Courses</span>
-                <ArrowRight className="h-4 w-4 text-[#64748B]" />
-              </Link>
-            </div>
-          </div>
-
-          <div className="rounded-lg border border-[#E2E8F0] bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
-            <h2 className="font-headline text-[14px] font-bold text-[#05192D] dark:text-white">
-              Recent Uploads
-            </h2>
-            <ul className="mt-3 space-y-2.5">
-              {materials.slice(0, 3).map((file) => (
-                <li key={file.id} className="min-w-0">
-                  <p className="truncate text-[13px] font-semibold text-[#05192D] dark:text-slate-100">
-                    {file.fileName}
-                  </p>
-                  <p className="text-[11.5px] text-[#64748B] dark:text-slate-400">
-                    {file.fileType} · {file.sizeLabel} · {file.uploadedAt}
-                  </p>
-                </li>
-              ))}
-            </ul>
+        <section className="rounded-lg border border-[#E2E8F0] bg-white p-5 dark:border-slate-800 dark:bg-[#111827] lg:col-span-4">
+          <h2 className="font-headline text-[15px] font-bold text-[#05192D] dark:text-white">
+            Quick Actions
+          </h2>
+          <div className="mt-3 space-y-2">
+            <Link
+              href="/content-manager/courses"
+              className="flex items-center justify-between rounded-[6px] border border-[#E2E8F0] px-3.5 py-2.5 text-[13px] font-semibold text-[#05192D] transition hover:bg-[#F8FAFC] dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800"
+            >
+              <span>Add / Edit Courses</span>
+              <ArrowRight className="h-4 w-4 text-[#64748B]" />
+            </Link>
+            <Link
+              href="/content-manager/upload"
+              className="flex items-center justify-between rounded-[6px] border border-[#E2E8F0] px-3.5 py-2.5 text-[13px] font-semibold text-[#05192D] transition hover:bg-[#F8FAFC] dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800"
+            >
+              <span>Bulk Upload Files</span>
+              <ArrowRight className="h-4 w-4 text-[#64748B]" />
+            </Link>
+            <Link
+              href="/courses"
+              className="flex items-center justify-between rounded-[6px] border border-[#E2E8F0] px-3.5 py-2.5 text-[13px] font-semibold text-[#05192D] transition hover:bg-[#F8FAFC] dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800"
+            >
+              <span>Preview Student Courses</span>
+              <ArrowRight className="h-4 w-4 text-[#64748B]" />
+            </Link>
           </div>
         </section>
       </div>

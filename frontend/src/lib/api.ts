@@ -1,0 +1,241 @@
+import type {
+  BulkUploadResponse,
+  CourseDayDetailDto,
+  CourseDetailDto,
+  CourseMaterial,
+  CourseStatus,
+  CourseSummaryDto,
+  LessonDto,
+  MaterialSlot,
+  QuizDto,
+  StudentCourseCardDto,
+  StudentCourseDetailDto,
+  StudentQuizSubmitResponse,
+} from "@/types/course";
+
+const RAW_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+export const API_BASE_URL = RAW_BASE.replace(/\/+$/, "");
+
+// Server origin for download links returned as "/api/v1/materials/{id}/download"
+export const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1$/, "");
+
+export function getDownloadUrl(downloadPath: string): string {
+  if (downloadPath.startsWith("http://") || downloadPath.startsWith("https://")) {
+    return downloadPath;
+  }
+  return `${API_ORIGIN}${downloadPath.startsWith("/") ? "" : "/"}${downloadPath}`;
+}
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+
+  constructor(message: string, status: number, code = "REQUEST_FAILED") {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`;
+    let code = "REQUEST_FAILED";
+    try {
+      const body = (await response.json()) as {
+        error?: { code?: string; message?: string };
+        detail?: string;
+      };
+      if (body.error?.message) {
+        message = body.error.message;
+        code = body.error.code ?? code;
+      } else if (typeof body.detail === "string") {
+        message = body.detail;
+      }
+    } catch {
+      // Keep default error message
+    }
+    throw new ApiError(message, response.status, code);
+  }
+
+  return (await response.json()) as T;
+}
+
+export const api = {
+  // Content Manager — Courses
+  listCourses: (params?: { category?: string; status?: CourseStatus; q?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.category && params.category !== "All") query.set("category", params.category);
+    if (params?.status) query.set("status", params.status);
+    if (params?.q?.trim()) query.set("q", params.q.trim());
+    const qs = query.toString();
+    return request<CourseSummaryDto[]>(`/courses${qs ? `?${qs}` : ""}`);
+  },
+
+  createCourse: (payload: {
+    title: string;
+    category: string;
+    level: string;
+    description: string;
+    status: CourseStatus;
+    total_days: number;
+  }) =>
+    request<CourseDetailDto>("/courses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  getCourse: (courseId: string) => request<CourseDetailDto>(`/courses/${courseId}`),
+
+  updateCourse: (
+    courseId: string,
+    payload: Partial<{
+      title: string;
+      category: string;
+      level: string;
+      description: string;
+      status: CourseStatus;
+      total_days: number;
+    }>
+  ) =>
+    request<CourseDetailDto>(`/courses/${courseId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  deleteCourse: (courseId: string) =>
+    request<{ message: string }>(`/courses/${courseId}`, { method: "DELETE" }),
+
+  publishAllCourse: (courseId: string) =>
+    request<CourseDetailDto>(`/courses/${courseId}/publish-all`, {
+      method: "POST",
+    }),
+
+  // Days
+  createDay: (
+    courseId: string,
+    payload: { day_number: number; title: string; status?: CourseStatus }
+  ) =>
+    request<CourseDayDetailDto>(`/courses/${courseId}/days`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  updateDay: (dayId: string, payload: { title?: string; status?: CourseStatus }) =>
+    request<CourseDayDetailDto>(`/days/${dayId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  deleteDay: (dayId: string) =>
+    request<{ message: string }>(`/days/${dayId}`, { method: "DELETE" }),
+
+  // Materials
+  listCourseMaterials: (courseId: string) =>
+    request<CourseMaterial[]>(`/courses/${courseId}/materials`),
+
+  uploadMaterial: (
+    courseId: string,
+    payload: { file: File; slot: MaterialSlot; dayId?: string; dayNumber?: number; autoParse?: boolean }
+  ) => {
+    const form = new FormData();
+    form.append("file", payload.file);
+    form.append("slot", payload.slot);
+    if (payload.dayId) form.append("day_id", payload.dayId);
+    if (payload.dayNumber !== undefined) form.append("day_number", String(payload.dayNumber));
+    form.append("auto_parse", String(payload.autoParse ?? true));
+    return request<CourseMaterial>(`/courses/${courseId}/materials/upload`, {
+      method: "POST",
+      body: form,
+    });
+  },
+
+  bulkUploadMaterials: (courseId: string, files: File[], autoParse = true) => {
+    const form = new FormData();
+    files.forEach((file) => form.append("files", file));
+    form.append("auto_parse", String(autoParse));
+    return request<BulkUploadResponse>(`/courses/${courseId}/materials/bulk-upload`, {
+      method: "POST",
+      body: form,
+    });
+  },
+
+  reparseMaterial: (materialId: string) =>
+    request<CourseMaterial>(`/materials/${materialId}/parse`, { method: "POST" }),
+
+  deleteMaterial: (materialId: string) =>
+    request<{ message: string }>(`/materials/${materialId}`, { method: "DELETE" }),
+
+  // Lessons & Quizzes
+  upsertDayLesson: (
+    dayId: string,
+    payload: { title: string; points?: number; content_html: string }
+  ) =>
+    request<LessonDto>(`/days/${dayId}/lesson`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  updateLesson: (
+    lessonId: string,
+    payload: { title?: string; points?: number; content_html?: string }
+  ) =>
+    request<LessonDto>(`/lessons/${lessonId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  deleteLesson: (lessonId: string) =>
+    request<{ message: string }>(`/lessons/${lessonId}`, { method: "DELETE" }),
+
+  updateQuiz: (
+    quizId: string,
+    payload: {
+      title?: string;
+      points?: number;
+      questions: {
+        question_text: string;
+        options_json: string[];
+        correct_index: number | null;
+        explanation: string;
+      }[];
+    }
+  ) =>
+    request<QuizDto>(`/quizzes/${quizId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  deleteQuiz: (quizId: string) =>
+    request<{ message: string }>(`/quizzes/${quizId}`, { method: "DELETE" }),
+
+  // Student
+  listStudentCourses: (category?: string) => {
+    const query = new URLSearchParams();
+    if (category && category !== "All") query.set("category", category);
+    const qs = query.toString();
+    return request<StudentCourseCardDto[]>(`/student/courses${qs ? `?${qs}` : ""}`);
+  },
+
+  getStudentCourse: (slug: string) =>
+    request<StudentCourseDetailDto>(`/student/courses/${encodeURIComponent(slug)}`),
+
+  submitStudentQuiz: (quizId: string, answers: Record<string, number>) =>
+    request<StudentQuizSubmitResponse>(`/student/quizzes/${quizId}/submit`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answers }),
+    }),
+};

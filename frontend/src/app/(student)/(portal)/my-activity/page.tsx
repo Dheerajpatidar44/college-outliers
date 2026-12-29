@@ -3,7 +3,6 @@
 import React, { useState } from "react";
 import { CheckCircle2, Flame, HelpCircle, Trophy } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
-import { COURSES } from "@/data/courses";
 import { RECENT_ACTIVITY, WEEKLY_POINTS } from "@/data/activity";
 
 const FILTERS = ["All", "Lessons", "Quizzes"] as const;
@@ -13,10 +12,6 @@ export default function MyActivityPage() {
   const { user } = useApp();
   const [activeFilter, setActiveFilter] = useState<ActivityFilter>("All");
 
-  const totalItems = COURSES[0].chapters.reduce(
-    (sum, ch) => sum + ch.items.length,
-    0
-  );
   const maxDayPoints = Math.max(...WEEKLY_POINTS.map((d) => d.points), 20);
 
   const filteredActivity = RECENT_ACTIVITY.filter((item) => {
@@ -84,12 +79,9 @@ export default function MyActivityPage() {
           </div>
           <p className="mt-2 font-headline text-[26px] font-bold leading-none text-[#05192D] tabular-nums dark:text-white">
             {user.completedIds.length}
-            <span className="text-[15px] font-semibold text-[#64748B] dark:text-slate-400">
-              /{totalItems}
-            </span>
           </p>
           <p className="mt-1.5 text-[12px] text-[#5B6B7F] dark:text-slate-400">
-            Data Analysis in Excel
+            Completed lessons &amp; quizzes
           </p>
         </div>
       </div>

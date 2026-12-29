@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -11,23 +11,32 @@ import {
   Trophy,
 } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
-import { COURSES } from "@/data/courses";
+import { api } from "@/lib/api";
+import type { StudentCourseCardDto } from "@/types/course";
 import { RECENT_ACTIVITY, buildLeaderboard } from "@/data/activity";
 
 export default function DashboardPage() {
   const { user } = useApp();
+  const [publishedCourses, setPublishedCourses] = useState<StudentCourseCardDto[]>([]);
   const firstName = user.name.split(" ")[0] || "Learner";
-  const course = COURSES[0];
 
-  const totalItems = course.chapters.reduce(
-    (sum, ch) => sum + ch.items.length,
-    0
-  );
+  useEffect(() => {
+    let active = true;
+    api
+      .listStudentCourses()
+      .then((data) => {
+        if (active) setPublishedCourses(data);
+      })
+      .catch(() => {
+        if (active) setPublishedCourses([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const primaryCourse = publishedCourses[0] ?? null;
   const completedCount = user.completedIds.length;
-  const progressPct = Math.min(
-    100,
-    Math.round((completedCount / totalItems) * 100)
-  );
 
   const ranked = buildLeaderboard(user, "weekly");
   const myRank = ranked.findIndex((entry) => entry.isCurrentUser) + 1;
@@ -50,10 +59,10 @@ export default function DashboardPage() {
         </div>
 
         <Link
-          href={`/courses/${course.id}`}
+          href={primaryCourse ? `/courses/${primaryCourse.slug}` : "/courses"}
           className="inline-flex items-center justify-center gap-2 self-start rounded-[6px] bg-[#03EF62] px-4 py-2 text-[13px] font-bold text-[#05192D] transition hover:bg-[#02D958] sm:self-auto"
         >
-          <span>Continue Learning</span>
+          <span>{primaryCourse ? "Continue Learning" : "Browse Courses"}</span>
           <ArrowRight className="h-4 w-4" />
         </Link>
       </div>
@@ -102,12 +111,9 @@ export default function DashboardPage() {
           </div>
           <p className="mt-2.5 font-headline text-[26px] font-bold leading-none text-[#05192D] tabular-nums dark:text-white">
             {completedCount}
-            <span className="text-[15px] font-semibold text-[#64748B] dark:text-slate-400">
-              /{totalItems}
-            </span>
           </p>
           <p className="mt-2 text-[12px] font-medium text-[#5B6B7F] dark:text-slate-400">
-            Lessons &amp; quizzes done
+            Items completed
           </p>
         </div>
 
@@ -136,41 +142,60 @@ export default function DashboardPage() {
         <div className="space-y-5 lg:col-span-7">
           {/* Active Course Banner Card */}
           <section className="rounded-xl bg-[#05192D] p-6 text-white">
-            <div className="flex items-center justify-between gap-3">
-              <span className="rounded-full bg-[#03EF62] px-2.5 py-0.5 text-[11px] font-semibold text-[#05192D]">
-                In Progress
-              </span>
-              <span className="text-[12px] font-medium text-[#CBD5E1] tabular-nums">
-                {progressPct}% complete
-              </span>
-            </div>
+            {primaryCourse ? (
+              <>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="rounded-full bg-[#03EF62] px-2.5 py-0.5 text-[11px] font-semibold text-[#05192D]">
+                    Published
+                  </span>
+                  <span className="text-[12px] font-medium text-[#CBD5E1] tabular-nums">
+                    {primaryCourse.published_days_count} days live
+                  </span>
+                </div>
 
-            <h2 className="mt-3 font-headline text-[20px] font-bold tracking-[-0.02em] text-white">
-              {course.title}
-            </h2>
-            <p className="mt-1.5 text-[13.5px] leading-[1.6] text-[#CBD5E1]">
-              {course.description}
-            </p>
+                <h2 className="mt-3 font-headline text-[20px] font-bold tracking-[-0.02em] text-white">
+                  {primaryCourse.title}
+                </h2>
+                <p className="mt-1.5 text-[13.5px] leading-[1.6] text-[#CBD5E1]">
+                  {primaryCourse.description}
+                </p>
 
-            <div className="mt-5 h-2 w-full overflow-hidden rounded-full bg-white/15">
-              <div
-                className="h-full rounded-full bg-[#03EF62] transition-all duration-500"
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
-
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-              <span className="text-[12.5px] font-medium text-[#CBD5E1] tabular-nums">
-                {completedCount} of {totalItems} items completed · {course.level}
-              </span>
-              <Link
-                href={`/courses/${course.id}`}
-                className="inline-flex items-center gap-1.5 rounded-[4px] bg-white px-4 py-1.5 text-[13px] font-bold text-[#05192D] transition hover:bg-[#E2E8F0]"
-              >
-                <span>Resume</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-[12.5px] font-medium text-[#CBD5E1]">
+                    {primaryCourse.category} · {primaryCourse.level}
+                  </span>
+                  <Link
+                    href={`/courses/${primaryCourse.slug}`}
+                    className="inline-flex items-center gap-1.5 rounded-[4px] bg-white px-4 py-1.5 text-[13px] font-bold text-[#05192D] transition hover:bg-[#E2E8F0]"
+                  >
+                    <span>Open Course</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              </>
+            ) : (
+              <>
+                <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#CBD5E1]">
+                  Courses Catalog
+                </span>
+                <h2 className="mt-3 font-headline text-[20px] font-bold text-white">
+                  No published courses yet
+                </h2>
+                <p className="mt-1.5 text-[13.5px] leading-[1.6] text-[#CBD5E1]">
+                  Courses published in Content Manager will automatically show
+                  up here for students.
+                </p>
+                <div className="mt-5">
+                  <Link
+                    href="/courses"
+                    className="inline-flex items-center gap-1.5 rounded-[4px] bg-white px-4 py-1.5 text-[13px] font-bold text-[#05192D] transition hover:bg-[#E2E8F0]"
+                  >
+                    <span>Go to Courses</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              </>
+            )}
           </section>
 
           {/* Recent Activity Preview */}

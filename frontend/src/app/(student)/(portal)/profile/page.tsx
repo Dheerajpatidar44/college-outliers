@@ -12,7 +12,6 @@ import {
   BookOpen,
 } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
-import { COURSES } from "@/data/courses";
 import { buildLeaderboard, getInitials } from "@/data/activity";
 import { Input } from "@/components/ui/input";
 
@@ -28,10 +27,6 @@ export default function ProfilePage() {
     setCity(user.city);
   }, [user.name, user.college, user.city]);
 
-  const totalItems = COURSES[0].chapters.reduce(
-    (sum, ch) => sum + ch.items.length,
-    0
-  );
   const rank =
     buildLeaderboard(user, "weekly").findIndex((e) => e.isCurrentUser) + 1;
 
@@ -106,7 +101,7 @@ export default function ProfilePage() {
           </p>
           <p className="mt-1.5 flex items-center gap-1.5 font-headline text-[22px] font-bold text-[#05192D] tabular-nums dark:text-white">
             <BookOpen className="h-4 w-4 text-[#05192D] dark:text-slate-300" />
-            {user.completedIds.length}/{totalItems}
+            {user.completedIds.length}
           </p>
         </div>
         <div className="rounded-lg border border-[#E2E8F0] bg-white p-4 dark:border-slate-800 dark:bg-[#111827]">

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   FolderKanban,
   Pencil,
@@ -8,52 +9,99 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
-import { useContent } from "@/components/providers/content-provider";
-import type { CourseData } from "@/data/courses";
-import { CourseModal } from "@/components/content-manager/course-modal";
-import { ChapterManagerModal } from "@/components/content-manager/chapter-manager-modal";
+import { api } from "@/lib/api";
+import type { CourseSummaryDto } from "@/types/course";
+import {
+  CourseModal,
+  type CourseFormValues,
+} from "@/components/content-manager/course-modal";
 import { Input } from "@/components/ui/input";
 
-const FILTERS = ["All", "Excel", "Sheets"] as const;
-type FilterOption = (typeof FILTERS)[number];
+const FILTERS = ["All", "Excel", "Sheets", "SQL", "Python"] as const;
 
 export default function ContentManagerCoursesPage() {
-  const {
-    courses,
-    addCourse,
-    updateCourse,
-    deleteCourse,
-    toggleCourseStatus,
-  } = useContent();
-
-  const [filter, setFilter] = useState<FilterOption>("All");
+  const [courses, setCourses] = useState<CourseSummaryDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<string>("All");
   const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
-  const [editingCourse, setEditingCourse] = useState<CourseData | null>(null);
-  const [managingCourseId, setManagingCourseId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [editingCourse, setEditingCourse] = useState<CourseSummaryDto | null>(
+    null
+  );
   const [confirmDeleteCourse, setConfirmDeleteCourse] =
-    useState<CourseData | null>(null);
+    useState<CourseSummaryDto | null>(null);
 
-  const visibleCourses = courses.filter((course) => {
-    const matchesCategory = filter === "All" || course.category === filter;
-    const matchesQuery =
-      !search.trim() ||
-      course.title.toLowerCase().includes(search.toLowerCase()) ||
-      course.description.toLowerCase().includes(search.toLowerCase());
-    return matchesCategory && matchesQuery;
-  });
+  const loadCourses = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await api.listCourses({
+        category: filter,
+        q: search,
+      });
+      setCourses(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load courses");
+    } finally {
+      setLoading(false);
+    }
+  }, [filter, search]);
 
-  const managingCourse =
-    courses.find((course) => course.id === managingCourseId) ?? null;
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadCourses();
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [loadCourses]);
 
-  const openCreateModal = () => {
-    setEditingCourse(null);
-    setModalOpen(true);
+  const handleSaveCourse = async (payload: CourseFormValues) => {
+    setSaving(true);
+    setError(null);
+    try {
+      if (editingCourse) {
+        await api.updateCourse(editingCourse.id, {
+          title: payload.title,
+          category: payload.category,
+          level: payload.level,
+          description: payload.description,
+          status: payload.status,
+        });
+      } else {
+        await api.createCourse(payload);
+      }
+      setModalOpen(false);
+      await loadCourses();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save course");
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const openEditModal = (course: CourseData) => {
-    setEditingCourse(course);
-    setModalOpen(true);
+  const handleToggleStatus = async (course: CourseSummaryDto) => {
+    setError(null);
+    try {
+      await api.updateCourse(course.id, {
+        status: course.status === "published" ? "draft" : "published",
+      });
+      await loadCourses();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update status");
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!confirmDeleteCourse) return;
+    setError(null);
+    try {
+      await api.deleteCourse(confirmDeleteCourse.id);
+      setConfirmDeleteCourse(null);
+      await loadCourses();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete course");
+    }
   };
 
   return (
@@ -68,20 +116,29 @@ export default function ContentManagerCoursesPage() {
             Courses Manager
           </h1>
           <p className="mt-1 text-[14px] text-[#5B6B7F] dark:text-slate-400">
-            Add new courses, edit details, manage chapters &amp; quizzes, or
-            remove courses.
+            Manage live courses in Neon PostgreSQL and open the Day-wise Content
+            Studio to bulk-upload PDFs &amp; quizzes.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={openCreateModal}
+          onClick={() => {
+            setEditingCourse(null);
+            setModalOpen(true);
+          }}
           className="inline-flex items-center justify-center gap-1.5 self-start rounded-[6px] bg-[#03EF62] px-4 py-2 text-[13px] font-bold text-[#05192D] transition hover:bg-[#02D958] sm:self-auto cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           New Course
         </button>
       </div>
+
+      {error && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] font-medium text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
+          {error}
+        </div>
+      )}
 
       {/* Filters & Search */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -116,15 +173,19 @@ export default function ContentManagerCoursesPage() {
         </div>
       </div>
 
-      {/* Courses List */}
-      {visibleCourses.length === 0 ? (
+      {/* Table */}
+      {loading ? (
+        <div className="rounded-lg border border-[#E2E8F0] bg-white p-10 text-center text-[13px] text-[#64748B] dark:border-slate-800 dark:bg-[#111827]">
+          Loading courses from backend...
+        </div>
+      ) : courses.length === 0 ? (
         <div className="rounded-lg border border-dashed border-[#CBD5E1] bg-white p-10 text-center dark:border-slate-700 dark:bg-[#111827]">
           <p className="font-headline text-[16px] font-bold text-[#05192D] dark:text-white">
-            No matching courses found
+            No courses found
           </p>
           <p className="mt-1 text-[13px] text-[#64748B] dark:text-slate-400">
-            Try changing the filter or click &quot;New Course&quot; to create
-            one.
+            Click &quot;New Course&quot; to create your first course and start
+            uploading Day-wise PDFs.
           </p>
         </div>
       ) : (
@@ -140,111 +201,87 @@ export default function ContentManagerCoursesPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EDF2F7] dark:divide-slate-800">
-              {visibleCourses.map((course) => {
-                const status = course.status ?? "Published";
-                const lessons = course.chapters.reduce(
-                  (s, ch) =>
-                    s + ch.items.filter((i) => i.type === "lesson").length,
-                  0
-                );
-                const quizzes = course.chapters.reduce(
-                  (s, ch) =>
-                    s + ch.items.filter((i) => i.type === "quiz").length,
-                  0
-                );
-                return (
-                  <tr
-                    key={course.id}
-                    className="transition hover:bg-[#F8FAFC]/80 dark:hover:bg-slate-800/40"
-                  >
-                    <td className="px-5 py-4">
-                      <p className="font-headline text-[14.5px] font-bold text-[#05192D] dark:text-white">
-                        {course.title}
-                      </p>
-                      <p className="mt-0.5 line-clamp-1 max-w-md text-[12px] text-[#64748B] dark:text-slate-400">
-                        {course.description}
-                      </p>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-4">
-                      <span className="rounded-[6px] bg-[#EDF0F7] px-2.5 py-1 text-[12px] font-semibold text-[#05192D] dark:bg-slate-800 dark:text-slate-200">
-                        {course.category} · {course.level}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-4 text-[12.5px] text-[#475569] tabular-nums dark:text-slate-300">
-                      {course.chapters.length} ch · {lessons} lessons ·{" "}
-                      {quizzes} quizzes
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-4">
+              {courses.map((course) => (
+                <tr
+                  key={course.id}
+                  className="transition hover:bg-[#F8FAFC]/80 dark:hover:bg-slate-800/40"
+                >
+                  <td className="px-5 py-4">
+                    <p className="font-headline text-[14.5px] font-bold text-[#05192D] dark:text-white">
+                      {course.title}
+                    </p>
+                    <p className="mt-0.5 line-clamp-1 max-w-md text-[12px] text-[#64748B] dark:text-slate-400">
+                      {course.description}
+                    </p>
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-4">
+                    <span className="rounded-[6px] bg-[#EDF0F7] px-2.5 py-1 text-[12px] font-semibold text-[#05192D] dark:bg-slate-800 dark:text-slate-200">
+                      {course.category} · {course.level}
+                    </span>
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-4 text-[12.5px] text-[#475569] tabular-nums dark:text-slate-300">
+                    {course.days_count} days · {course.lessons_count} lessons ·{" "}
+                    {course.quizzes_count} quizzes
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-4">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleStatus(course)}
+                      title="Click to toggle status"
+                      className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold capitalize transition cursor-pointer ${
+                        course.status === "published"
+                          ? "bg-[#E3F9F1] text-[#053B2C] hover:opacity-85 dark:bg-emerald-500/15 dark:text-[#03EF62]"
+                          : "bg-[#FFF3E4] text-[#9A3412] hover:opacity-85 dark:bg-amber-500/15 dark:text-amber-300"
+                      }`}
+                    >
+                      {course.status}
+                    </button>
+                  </td>
+                  <td className="whitespace-nowrap px-5 py-4 text-right">
+                    <div className="inline-flex items-center gap-1.5">
+                      <Link
+                        href={`/content-manager/courses/${course.id}`}
+                        className="inline-flex items-center gap-1 rounded-[5px] border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-[12px] font-semibold text-[#05192D] transition hover:bg-[#F1F5F9] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                      >
+                        <FolderKanban className="h-3.5 w-3.5" />
+                        Days &amp; Files
+                      </Link>
                       <button
                         type="button"
-                        onClick={() => toggleCourseStatus(course.id)}
-                        title="Click to toggle status"
-                        className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold transition cursor-pointer ${
-                          status === "Published"
-                            ? "bg-[#E3F9F1] text-[#053B2C] hover:opacity-85 dark:bg-emerald-500/15 dark:text-[#03EF62]"
-                            : "bg-[#FFF3E4] text-[#9A3412] hover:opacity-85 dark:bg-amber-500/15 dark:text-amber-300"
-                        }`}
+                        onClick={() => {
+                          setEditingCourse(course);
+                          setModalOpen(true);
+                        }}
+                        aria-label={`Edit ${course.title}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-[5px] border border-[#CBD5E1] bg-white text-[#475569] transition hover:bg-[#F1F5F9] hover:text-[#05192D] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
                       >
-                        {status}
+                        <Pencil className="h-3.5 w-3.5" />
                       </button>
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-4 text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setManagingCourseId(course.id)}
-                          className="inline-flex items-center gap-1 rounded-[5px] border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-[12px] font-semibold text-[#05192D] transition hover:bg-[#F1F5F9] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
-                        >
-                          <FolderKanban className="h-3.5 w-3.5" />
-                          Content
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(course)}
-                          aria-label={`Edit ${course.title}`}
-                          className="flex h-8 w-8 items-center justify-center rounded-[5px] border border-[#CBD5E1] bg-white text-[#475569] transition hover:bg-[#F1F5F9] hover:text-[#05192D] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteCourse(course)}
-                          aria-label={`Delete ${course.title}`}
-                          className="flex h-8 w-8 items-center justify-center rounded-[5px] border border-[#CBD5E1] bg-white text-[#475569] transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-rose-500/10 dark:hover:text-rose-400 cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteCourse(course)}
+                        aria-label={`Delete ${course.title}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-[5px] border border-[#CBD5E1] bg-white text-[#475569] transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-rose-500/10 dark:hover:text-rose-400 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
       )}
 
-      {/* Add / Edit Course Modal */}
       <CourseModal
         open={modalOpen}
         editingCourse={editingCourse}
+        saving={saving}
         onClose={() => setModalOpen(false)}
-        onSubmit={(payload) => {
-          if (editingCourse) {
-            updateCourse(editingCourse.id, payload);
-          } else {
-            addCourse(payload);
-          }
-        }}
+        onSubmit={handleSaveCourse}
       />
 
-      {/* Manage Chapters, Lessons & Quizzes Modal */}
-      <ChapterManagerModal
-        course={managingCourse}
-        onClose={() => setManagingCourseId(null)}
-      />
-
-      {/* Delete Confirmation Modal */}
       {confirmDeleteCourse && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#05192D]/45 p-4 backdrop-blur-[1px]">
           <div className="w-full max-w-sm rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-[#111827]">
@@ -252,27 +289,24 @@ export default function ContentManagerCoursesPage() {
               Delete Course?
             </h3>
             <p className="mt-2 text-[13.5px] leading-relaxed text-[#5B6B7F] dark:text-slate-400">
-              Are you sure you want to remove{" "}
+              Delete{" "}
               <span className="font-semibold text-[#05192D] dark:text-white">
                 {confirmDeleteCourse.title}
-              </span>
-              ? This removes it from the student catalog as well.
+              </span>{" "}
+              and all its days, parsed lessons, quizzes, and uploaded files?
             </p>
             <div className="mt-5 flex justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setConfirmDeleteCourse(null)}
-                className="rounded-[6px] border border-[#CBD5E1] px-4 py-2 text-[13px] font-semibold text-[#05192D] transition hover:bg-[#F1F5F9] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                className="rounded-[6px] border border-[#CBD5E1] px-4 py-2 text-[13px] font-semibold text-[#05192D] hover:bg-[#F1F5F9] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  deleteCourse(confirmDeleteCourse.id);
-                  setConfirmDeleteCourse(null);
-                }}
-                className="rounded-[6px] bg-rose-600 px-4 py-2 text-[13px] font-bold text-white transition hover:bg-rose-700 cursor-pointer"
+                onClick={handleDelete}
+                className="rounded-[6px] bg-rose-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-rose-700 cursor-pointer"
               >
                 Delete
               </button>
