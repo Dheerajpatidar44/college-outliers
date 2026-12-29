@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { Lightbulb, Play, Layers, Dumbbell } from "lucide-react";
-import { COURSES } from "@/data/courses";
+import { useContent } from "@/components/providers/content-provider";
 
 const FILTERS = ["All", "Excel", "Sheets"] as const;
 type CourseFilter = (typeof FILTERS)[number];
@@ -99,12 +99,17 @@ function LearnCycleGraphic() {
 }
 
 export default function CoursesPage() {
+  const { courses } = useContent();
   const [activeFilter, setActiveFilter] = useState<CourseFilter>("All");
+
+  const publishedCourses = courses.filter(
+    (course) => (course.status ?? "Published") === "Published"
+  );
 
   const filteredCourses =
     activeFilter === "All"
-      ? COURSES
-      : COURSES.filter((course) => course.category === activeFilter);
+      ? publishedCourses
+      : publishedCourses.filter((course) => course.category === activeFilter);
 
   return (
     <div className="space-y-6">

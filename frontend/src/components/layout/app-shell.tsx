@@ -14,6 +14,8 @@ import {
   User,
   LogOut,
   ChevronDown,
+  Briefcase,
+  FileEdit,
 } from "lucide-react";
 import { BrandLogo } from "./brand-logo";
 import { useApp } from "@/components/providers/app-provider";
@@ -209,6 +211,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     >
                       <Trophy className="h-4 w-4 text-[#64748B]" />
                       <span>Leaderboard</span>
+                    </Link>
+                  </div>
+
+                  <div className="border-t border-[#EDF2F7] p-1.5 dark:border-slate-800">
+                    <p className="px-3 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#64748B] dark:text-slate-400">
+                      Switch Panel
+                    </p>
+                    <Link
+                      href="/program-manager"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2.5 rounded-[6px] px-3 py-1.5 text-[12.5px] font-semibold text-[#334155] transition hover:bg-[#F1F5F9] hover:text-[#05192D] dark:text-slate-200 dark:hover:bg-slate-800"
+                    >
+                      <Briefcase className="h-3.5 w-3.5 text-[#64748B]" />
+                      <span>Program Manager</span>
+                    </Link>
+                    <Link
+                      href="/content-manager"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2.5 rounded-[6px] px-3 py-1.5 text-[12.5px] font-semibold text-[#334155] transition hover:bg-[#F1F5F9] hover:text-[#05192D] dark:text-slate-200 dark:hover:bg-slate-800"
+                    >
+                      <FileEdit className="h-3.5 w-3.5 text-[#64748B]" />
+                      <span>Content Manager</span>
                     </Link>
                   </div>
 

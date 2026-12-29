@@ -48,6 +48,7 @@ export interface CourseData {
   title: string;
   level: string;
   description: string;
+  status?: "Published" | "Draft";
   chapters: CourseChapter[];
 }
 

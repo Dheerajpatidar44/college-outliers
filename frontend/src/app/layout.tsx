@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Manrope, Instrument_Sans, Red_Hat_Mono } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/components/providers/app-provider";
+import { ContentProvider } from "@/components/providers/content-provider";
 
 const manrope = Manrope({
   subsets: ["latin"],
@@ -37,7 +38,9 @@ export default function RootLayout({
       <body
         className={`${manrope.variable} ${instrumentSans.variable} ${redHatMono.variable} bg-[#f4f6fa] text-[#15243b] antialiased`}
       >
-        <AppProvider>{children}</AppProvider>
+        <AppProvider>
+          <ContentProvider>{children}</ContentProvider>
+        </AppProvider>
       </body>
     </html>
   );
