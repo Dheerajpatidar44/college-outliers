@@ -169,13 +169,16 @@ export interface StudentQuizSubmitResponse {
   quiz_id: string;
   total_questions: number;
   correct_count: number;
+  wrong_count: number;
   score_percent: number;
+  points_total: number;
   points_earned: number;
   results: {
     question_id: string;
     selected_index: number | null;
     correct_index: number | null;
     is_correct: boolean;
+    points_earned: number;
     explanation: string;
   }[];
 }

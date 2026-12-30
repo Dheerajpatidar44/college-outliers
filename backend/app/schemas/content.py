@@ -101,6 +101,7 @@ class GradedQuestionResult(BaseModel):
     selected_index: int | None
     correct_index: int | None
     is_correct: bool
+    points_earned: int = 0
     explanation: str
 
 
@@ -108,6 +109,8 @@ class StudentQuizSubmitResponse(BaseModel):
     quiz_id: UUID
     total_questions: int
     correct_count: int
+    wrong_count: int = 0
     score_percent: int
+    points_total: int = 0
     points_earned: int
     results: list[GradedQuestionResult]

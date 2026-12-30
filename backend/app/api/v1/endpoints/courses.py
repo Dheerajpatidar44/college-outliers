@@ -132,6 +132,15 @@ def delete_course_day(day_id: UUID, db: Session = Depends(get_db)) -> MessageRes
     day = db.scalar(select(CourseDay).where(CourseDay.id == day_id))
     if day is None:
         raise NotFoundError("Course day not found")
+    stored_files = [m.stored_filename for m in day.materials]
+    course = course_service.get_course_or_404(db, day.course_id)
     db.delete(day)
+    db.flush()
+    remaining_days = db.scalars(
+        select(CourseDay.day_number).where(CourseDay.course_id == course.id)
+    ).all()
+    course.total_days = max(remaining_days, default=0)
     db.commit()
+    for stored_name in stored_files:
+        storage_service.delete_file(stored_name)
     return MessageResponse(message="Course day deleted successfully")

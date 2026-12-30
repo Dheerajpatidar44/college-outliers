@@ -7,6 +7,8 @@ import {
   ArrowRight,
   CheckCircle2,
   ChevronRight,
+  Download,
+  FileSpreadsheet,
   FileText,
   Flame,
   HelpCircle,
@@ -17,10 +19,12 @@ import {
   RotateCcw,
   Trophy,
   X,
+  XCircle,
   Zap,
 } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, getDownloadUrl } from "@/lib/api";
 import type {
+  CourseMaterial,
   LessonDto,
   StudentCourseDetailDto,
   StudentDayDto,
@@ -31,11 +35,70 @@ import { useApp } from "@/components/providers/app-provider";
 
 type ViewerItem =
   | { kind: "lesson"; data: LessonDto }
-  | { kind: "quiz"; data: StudentQuizDto };
+  | { kind: "quiz"; data: StudentQuizDto }
+  | { kind: "practice"; id: string; title: string; files: CourseMaterial[] };
 
 interface FlatEntry {
   day: StudentDayDto;
   item: ViewerItem;
+}
+
+function getEntryId(entry: ViewerItem): string {
+  return entry.kind === "practice" ? entry.id : entry.data.id;
+}
+
+function getEntryTitle(entry: ViewerItem): string {
+  return entry.kind === "practice" ? entry.title : entry.data.title;
+}
+
+function getDayEntries(day: StudentDayDto): ViewerItem[] {
+  const entries: ViewerItem[] = [
+    ...day.lessons.map((l) => ({ kind: "lesson" as const, data: l })),
+    ...day.quizzes.map((q) => ({ kind: "quiz" as const, data: q })),
+  ];
+  if (day.materials.length > 0) {
+    entries.push({
+      kind: "practice",
+      id: `practice-${day.id}`,
+      title: "Practice Files",
+      files: day.materials,
+    });
+  }
+  return entries;
+}
+
+function normalizeTitle(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[—–-]/g, "-")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function getSidebarItemLabel(
+  day: StudentDayDto,
+  entry: ViewerItem
+): string {
+  if (entry.kind === "practice") return entry.title;
+  if (entry.kind === "quiz") return entry.data.title;
+  if (
+    day.lessons.length === 1 ||
+    normalizeTitle(entry.data.title) === normalizeTitle(day.title)
+  ) {
+    return "Lesson Notes";
+  }
+  return entry.data.title;
+}
+
+function htmlContainsTitleAtTop(html: string, title: string): boolean {
+  const normalizedTarget = normalizeTitle(title);
+  if (!normalizedTarget) return false;
+  const plainTop = html
+    .slice(0, 600)
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&nbsp;/g, " ");
+  return normalizeTitle(plainTop).includes(normalizedTarget);
 }
 
 function QuizPanel({
@@ -57,16 +120,23 @@ function QuizPanel({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [graded, setGraded] = useState<StudentQuizSubmitResponse | null>(null);
+  const [wasAlreadyDone, setWasAlreadyDone] = useState(false);
 
+  const answeredCount = quiz.questions.filter(
+    (q) => answers[q.id] !== undefined
+  ).length;
   const allAnswered =
-    quiz.questions.length > 0 &&
-    quiz.questions.every((q) => answers[q.id] !== undefined);
+    quiz.questions.length > 0 && answeredCount === quiz.questions.length;
+  const isReady = quiz.status === "ready";
 
   const handleSubmit = async () => {
+    if (!isReady) return;
     setSubmitting(true);
     setSubmitError(null);
+    const alreadyDoneBefore = isCompleted;
     try {
       const result = await api.submitStudentQuiz(quiz.id, answers);
+      setWasAlreadyDone(alreadyDoneBefore);
       setGraded(result);
       onGraded(result.points_earned);
     } catch (err) {
@@ -104,26 +174,43 @@ function QuizPanel({
           </h2>
         </div>
         <span className="rounded-full bg-[#EDF0F7] px-3 py-1 text-[12px] font-semibold text-[#05192D] dark:bg-slate-800 dark:text-slate-200 tabular-nums">
-          {quiz.questions.length} questions · +{quiz.points} pts
+          {quiz.questions.length} questions · up to +{quiz.points} pts
         </span>
       </div>
 
+      {!isReady && (
+        <div className="rounded-lg border border-amber-200 bg-[#FFF3E4] px-4 py-3 text-[13px] font-medium text-[#9A3412] dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+          Answer key for this quiz is being verified by the Content Manager. You
+          can preview the questions, and submission will unlock once ready.
+        </div>
+      )}
+
       {graded && (
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-[#05192D] p-5 text-white">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#03EF62] text-[#05192D]">
-              <Trophy className="h-5 w-5" />
+          <div className="flex items-center gap-3.5">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#03EF62] text-[#05192D]">
+              <Trophy className="h-6 w-6" />
             </span>
             <div>
-              <p className="font-headline text-[18px] font-bold">
+              <p className="font-headline text-[20px] font-bold leading-tight tabular-nums">
                 Score: {graded.correct_count}/{graded.total_questions} (
                 {graded.score_percent}%)
               </p>
-              <p className="text-[12.5px] text-[#CBD5E1]">
-                {isCompleted
-                  ? "Quiz already completed."
-                  : `Earned +${graded.points_earned} points!`}
-              </p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px] font-semibold">
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[#03EF62]">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {graded.correct_count} Correct
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 px-2.5 py-0.5 text-rose-300">
+                  <XCircle className="h-3.5 w-3.5" />
+                  {graded.wrong_count} Wrong
+                </span>
+                <span className="text-[#CBD5E1] tabular-nums">
+                  {wasAlreadyDone
+                    ? "· Practice attempt (points already saved)"
+                    : `· +${graded.points_earned}/${graded.points_total} pts earned`}
+                </span>
+              </div>
             </div>
           </div>
           <div className="flex gap-2">
@@ -153,22 +240,52 @@ function QuizPanel({
       )}
 
       {submitError && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-800">
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] font-medium text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
           {submitError}
         </div>
       )}
 
-      <div className="space-y-5">
+      <div className="space-y-4">
         {quiz.questions.map((q, qIdx) => {
           const result = graded?.results.find((r) => r.question_id === q.id);
+          const cardBorder = result
+            ? result.is_correct
+              ? "border-[#059669] bg-[#F2FCF8] dark:border-[#03EF62]/60 dark:bg-emerald-500/5"
+              : "border-rose-400 bg-rose-50/40 dark:border-rose-500/60 dark:bg-rose-500/5"
+            : "border-[#E2E8F0] bg-[#F8FAFC] dark:border-slate-800 dark:bg-slate-900/50";
+
           return (
             <div
               key={q.id}
-              className="space-y-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4 dark:border-slate-800 dark:bg-slate-900/50"
+              className={`space-y-3 rounded-xl border p-4 sm:p-5 transition ${cardBorder}`}
             >
-              <p className="text-[14.5px] font-semibold text-[#05192D] dark:text-white">
-                {qIdx + 1}. {q.question_text}
-              </p>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <p className="flex-1 text-[14.5px] font-semibold leading-snug text-[#05192D] dark:text-white">
+                  {qIdx + 1}. {q.question_text}
+                </p>
+                {result && (
+                  <span
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11.5px] font-bold tabular-nums ${
+                      result.is_correct
+                        ? "bg-[#E3F9F1] text-[#053B2C] dark:bg-emerald-500/20 dark:text-[#03EF62]"
+                        : "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300"
+                    }`}
+                  >
+                    {result.is_correct ? (
+                      <>
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Correct · +{result.points_earned} pts
+                      </>
+                    ) : (
+                      <>
+                        <XCircle className="h-3.5 w-3.5" />
+                        Wrong · 0 pts
+                      </>
+                    )}
+                  </span>
+                )}
+              </div>
+
               <div className="space-y-2">
                 {q.options_json.map((option, optIdx) => {
                   const picked = answers[q.id] === optIdx;
@@ -181,62 +298,191 @@ function QuizPanel({
                   if (result) {
                     if (isAnswer) {
                       cls =
-                        "border-[#059669] bg-[#E3F9F1] text-[#053B2C] dark:border-[#03EF62] dark:bg-emerald-500/15 dark:text-emerald-200";
+                        "border-[#059669] bg-[#E3F9F1] text-[#053B2C] font-semibold dark:border-[#03EF62] dark:bg-emerald-500/20 dark:text-emerald-100";
                     } else if (isWrongPick) {
                       cls =
-                        "border-rose-500 bg-rose-50 text-rose-900 dark:border-rose-500 dark:bg-rose-500/15 dark:text-rose-200";
+                        "border-rose-500 bg-rose-100/80 text-rose-900 font-semibold dark:border-rose-500 dark:bg-rose-500/20 dark:text-rose-100";
                     } else {
                       cls =
-                        "border-[#E2E8F0] bg-white/60 text-[#94A3B8] dark:border-slate-800 dark:bg-slate-900/30";
+                        "border-[#E2E8F0] bg-white/60 text-[#94A3B8] dark:border-slate-800 dark:bg-slate-900/30 dark:text-slate-500";
                     }
                   } else if (picked) {
                     cls =
-                      "border-[#05192D] bg-[#EDF0F7] text-[#05192D] ring-1 ring-[#05192D] dark:border-[#03EF62] dark:bg-emerald-500/10 dark:text-white dark:ring-[#03EF62]";
+                      "border-[#05192D] bg-[#EDF0F7] text-[#05192D] ring-1 ring-[#05192D] font-semibold dark:border-[#03EF62] dark:bg-emerald-500/10 dark:text-white dark:ring-[#03EF62]";
                   }
 
                   return (
                     <button
                       key={optIdx}
                       type="button"
-                      disabled={Boolean(graded)}
+                      disabled={Boolean(graded) || !isReady}
                       onClick={() =>
                         setAnswers((prev) => ({ ...prev, [q.id]: optIdx }))
                       }
-                      className={`flex w-full items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left text-[13.5px] font-medium transition ${cls} ${
-                        graded ? "cursor-default" : "cursor-pointer"
+                      className={`flex w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-left text-[13.5px] transition ${cls} ${
+                        graded || !isReady ? "cursor-default" : "cursor-pointer"
                       }`}
                     >
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-current/25 text-[11px] font-bold">
-                        {String.fromCharCode(65 + optIdx)}
+                      <span className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                            isAnswer
+                              ? "bg-[#059669] text-white dark:bg-[#03EF62] dark:text-[#05192D]"
+                              : isWrongPick
+                                ? "bg-rose-600 text-white"
+                                : "border border-current/25"
+                          }`}
+                        >
+                          {isAnswer ? (
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          ) : isWrongPick ? (
+                            <X className="h-3.5 w-3.5" />
+                          ) : (
+                            String.fromCharCode(65 + optIdx)
+                          )}
+                        </span>
+                        <span>{option}</span>
                       </span>
-                      <span>{option}</span>
+
+                      {result && isAnswer && (
+                        <span className="shrink-0 text-[11px] font-bold uppercase tracking-wide text-[#059669] dark:text-[#03EF62]">
+                          Correct
+                        </span>
+                      )}
+                      {result && isWrongPick && (
+                        <span className="shrink-0 text-[11px] font-bold uppercase tracking-wide text-rose-600 dark:text-rose-400">
+                          Your pick
+                        </span>
+                      )}
                     </button>
                   );
                 })}
               </div>
-              {result?.explanation && (
-                <p className="rounded bg-white px-3 py-2 text-[12.5px] text-[#475569] dark:bg-[#111827] dark:text-slate-300">
-                  <span className="font-bold">Explanation: </span>
-                  {result.explanation}
-                </p>
+
+              {result && result.explanation && (
+                <div
+                  className={`flex items-start gap-2.5 rounded-md border-l-4 bg-white px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#334155] dark:bg-[#111827] dark:text-slate-300 ${
+                    result.is_correct
+                      ? "border-[#059669] dark:border-[#03EF62]"
+                      : "border-rose-500"
+                  }`}
+                >
+                  <Lightbulb
+                    className={`mt-0.5 h-4 w-4 shrink-0 ${
+                      result.is_correct
+                        ? "text-[#059669] dark:text-[#03EF62]"
+                        : "text-rose-500"
+                    }`}
+                  />
+                  <p>
+                    <span className="font-bold text-[#05192D] dark:text-white">
+                      Explanation:{" "}
+                    </span>
+                    {result.explanation}
+                  </p>
+                </div>
               )}
             </div>
           );
         })}
       </div>
 
-      {!graded && (
-        <div className="flex justify-end pt-2">
+      {!graded && isReady && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EDF2F7] pt-4 dark:border-slate-800">
+          <span className="text-[12.5px] font-semibold text-[#64748B] tabular-nums dark:text-slate-400">
+            {answeredCount}/{quiz.questions.length} answered
+          </span>
           <button
             type="button"
             disabled={!allAnswered || submitting}
             onClick={handleSubmit}
             className="rounded-[6px] bg-[#03EF62] px-6 py-2.5 text-[13.5px] font-bold text-[#05192D] transition hover:bg-[#02D958] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
           >
-            {submitting ? "Grading..." : "Submit Quiz"}
+            {submitting ? "Checking Answers..." : "Submit Quiz"}
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function PracticeFilesView({
+  day,
+  files,
+}: {
+  day: StudentDayDto;
+  files: CourseMaterial[];
+}) {
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EDF2F7] pb-4 dark:border-slate-800">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#059669] dark:text-[#03EF62]">
+            Day {day.day_number} · Practice Files
+          </p>
+          <h2 className="mt-1 font-headline text-[24px] font-bold tracking-[-0.02em] text-[#05192D] dark:text-white">
+            Practice Files
+          </h2>
+          <p className="mt-1 text-[13.5px] text-[#64748B] dark:text-slate-400">
+            Download the files below to practice {day.title}.
+          </p>
+        </div>
+        <span className="rounded-full bg-[#E3F9F1] px-3 py-1 text-[12px] font-semibold text-[#053B2C] dark:bg-emerald-500/15 dark:text-[#03EF62] tabular-nums">
+          {files.length} {files.length === 1 ? "file" : "files"}
+        </span>
+      </div>
+
+      <div className="space-y-3">
+        {files.map((file) => {
+          const ext =
+            file.original_filename.split(".").pop()?.toUpperCase() || "FILE";
+          const isSheet = ext === "XLSX" || ext === "XLS" || ext === "CSV";
+          return (
+            <div
+              key={file.id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3.5 transition hover:border-[#05192D]/30 dark:border-slate-800 dark:bg-slate-900/50"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <span
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
+                    isSheet
+                      ? "bg-[#E3F9F1] text-[#059669] dark:bg-emerald-500/15 dark:text-[#03EF62]"
+                      : "bg-[#EDF0F7] text-[#05192D] dark:bg-slate-800 dark:text-slate-200"
+                  }`}
+                >
+                  {isSheet ? (
+                    <FileSpreadsheet className="h-5 w-5" />
+                  ) : (
+                    <FileText className="h-5 w-5" />
+                  )}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-[14px] font-semibold text-[#05192D] dark:text-white">
+                    {file.original_filename}
+                  </p>
+                  <p className="text-[12px] text-[#64748B] tabular-nums dark:text-slate-400">
+                    {ext} · {formatFileSize(file.file_size_bytes)}
+                  </p>
+                </div>
+              </div>
+
+              <a
+                href={getDownloadUrl(file.download_url)}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-[6px] bg-[#05192D] px-3.5 py-2 text-[12.5px] font-semibold text-white transition hover:bg-[#0D2B4A] dark:bg-[#03EF62] dark:text-[#05192D] dark:hover:bg-[#02D958]"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Download
+              </a>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -246,12 +492,7 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
   const flatItems = useMemo<FlatEntry[]>(() => {
     const list: FlatEntry[] = [];
     for (const day of course.days) {
-      day.lessons.forEach((lesson) =>
-        list.push({ day, item: { kind: "lesson", data: lesson } })
-      );
-      day.quizzes.forEach((quiz) =>
-        list.push({ day, item: { kind: "quiz", data: quiz } })
-      );
+      getDayEntries(day).forEach((item) => list.push({ day, item }));
     }
     return list;
   }, [course]);
@@ -264,9 +505,10 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
   const current = flatItems[currentIndex];
   const hasPrev = currentIndex > 0;
   const hasNext = currentIndex < flatItems.length - 1;
+  const completableItems = flatItems.filter((f) => f.item.kind !== "practice");
 
   const jumpToId = (id: string) => {
-    const idx = flatItems.findIndex((entry) => entry.item.data.id === id);
+    const idx = flatItems.findIndex((entry) => getEntryId(entry.item) === id);
     if (idx !== -1) {
       setCurrentIndex(idx);
       setOutlineOpen(false);
@@ -294,7 +536,8 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
     );
   }
 
-  const isCurrentCompleted = completedIds.includes(current.item.data.id);
+  const currentEntryId = getEntryId(current.item);
+  const isCurrentCompleted = completedIds.includes(currentEntryId);
 
   return (
     <div className="flex h-screen flex-col bg-[#F5F7FA] text-[#05192D] dark:bg-[#0B0F19] dark:text-slate-100">
@@ -395,24 +638,24 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
             <div className="space-y-4 overflow-y-auto p-4">
               {course.days.map((day) => (
                 <div key={day.id} className="space-y-1">
-                  <p className="px-2 text-[11px] font-bold uppercase tracking-[0.1em] text-[#64748B]">
+                  <p className="px-2 text-[11px] font-bold uppercase tracking-[0.1em] text-[#05192D] dark:text-slate-100">
                     Day {day.day_number}: {day.title}
                   </p>
-                  {[
-                    ...day.lessons.map((l) => ({ kind: "lesson" as const, data: l })),
-                    ...day.quizzes.map((q) => ({ kind: "quiz" as const, data: q })),
-                  ].map((entry) => {
-                    const active = entry.data.id === current.item.data.id;
-                    const done = completedIds.includes(entry.data.id);
+                  {getDayEntries(day).map((entry) => {
+                    const entryId = getEntryId(entry);
+                    const active = entryId === currentEntryId;
+                    const done =
+                      entry.kind !== "practice" &&
+                      completedIds.includes(entryId);
                     return (
                       <button
-                        key={entry.data.id}
+                        key={entryId}
                         type="button"
-                        onClick={() => jumpToId(entry.data.id)}
+                        onClick={() => jumpToId(entryId)}
                         className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-[13px] cursor-pointer ${
                           active
                             ? "bg-[#EDF0F7] font-semibold text-[#05192D] dark:bg-slate-800 dark:text-white"
-                            : "text-[#334155] hover:bg-[#F8FAFC] dark:text-slate-300"
+                            : "text-[#0F172A] hover:bg-[#F8FAFC] dark:text-slate-200"
                         }`}
                       >
                         <span className="flex min-w-0 items-center gap-2">
@@ -420,10 +663,14 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
                             <CheckCircle2 className="h-4 w-4 shrink-0 text-[#059669] dark:text-[#03EF62]" />
                           ) : entry.kind === "quiz" ? (
                             <HelpCircle className="h-4 w-4 shrink-0 text-[#584BC6]" />
+                          ) : entry.kind === "practice" ? (
+                            <FileSpreadsheet className="h-4 w-4 shrink-0 text-[#059669] dark:text-[#03EF62]" />
                           ) : (
-                            <span className="h-2 w-2 shrink-0 rounded-full bg-[#CBD5E1]" />
+                            <span className="h-2 w-2 shrink-0 rounded-full bg-[#94A3B8]" />
                           )}
-                          <span className="truncate">{entry.data.title}</span>
+                          <span className="truncate">
+                            {getSidebarItemLabel(day, entry)}
+                          </span>
                         </span>
                       </button>
                     );
@@ -444,8 +691,12 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
                 Days
               </span>
               <span className="text-[11.5px] font-semibold text-[#64748B] tabular-nums">
-                {flatItems.filter((f) => completedIds.includes(f.item.data.id)).length}/
-                {flatItems.length} done
+                {
+                  completableItems.filter((f) =>
+                    completedIds.includes(getEntryId(f.item))
+                  ).length
+                }
+                /{completableItems.length} done
               </span>
             </div>
 
@@ -453,7 +704,7 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
               {course.days.map((day) => (
                 <div key={day.id} className="space-y-1.5">
                   <div className="px-2">
-                    <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#64748B]">
+                    <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#334155] dark:text-slate-300">
                       Day {day.day_number}
                     </p>
                     <p className="text-[13px] font-bold leading-snug text-[#05192D] dark:text-slate-100">
@@ -461,21 +712,21 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
                     </p>
                   </div>
                   <div className="space-y-1">
-                    {[
-                      ...day.lessons.map((l) => ({ kind: "lesson" as const, data: l })),
-                      ...day.quizzes.map((q) => ({ kind: "quiz" as const, data: q })),
-                    ].map((entry) => {
-                      const active = entry.data.id === current.item.data.id;
-                      const done = completedIds.includes(entry.data.id);
+                    {getDayEntries(day).map((entry) => {
+                      const entryId = getEntryId(entry);
+                      const active = entryId === currentEntryId;
+                      const done =
+                        entry.kind !== "practice" &&
+                        completedIds.includes(entryId);
                       return (
                         <button
-                          key={entry.data.id}
+                          key={entryId}
                           type="button"
-                          onClick={() => jumpToId(entry.data.id)}
+                          onClick={() => jumpToId(entryId)}
                           className={`relative flex w-full items-start gap-2.5 rounded-lg px-3 py-2 text-left transition cursor-pointer ${
                             active
                               ? "bg-[#F1F5F9] text-[#05192D] dark:bg-slate-800 dark:text-white"
-                              : "text-[#475569] hover:bg-[#F8FAFC] dark:text-slate-400"
+                              : "text-[#0F172A] hover:bg-[#F8FAFC] dark:text-slate-200"
                           }`}
                         >
                           {active && (
@@ -486,17 +737,24 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
                               <CheckCircle2 className="h-4 w-4 text-[#059669] dark:text-[#03EF62]" />
                             ) : entry.kind === "quiz" ? (
                               <HelpCircle className="h-4 w-4 text-[#584BC6]" />
+                            ) : entry.kind === "practice" ? (
+                              <FileSpreadsheet className="h-4 w-4 text-[#059669] dark:text-[#03EF62]" />
                             ) : (
-                              <FileText className="h-4 w-4 text-[#64748B]" />
+                              <FileText className="h-4 w-4 text-[#334155] dark:text-slate-300" />
                             )}
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-[13px] font-semibold">
-                              {entry.data.title}
+                              {getSidebarItemLabel(day, entry)}
                             </span>
-                            <span className="text-[11px] text-[#64748B]">
-                              {entry.kind === "quiz" ? "Quiz" : "Handout"} · +
-                              {entry.data.points} pts
+                            <span className="text-[11px] text-[#475569] dark:text-slate-400">
+                              {entry.kind === "practice"
+                                ? `${entry.files.length} ${
+                                    entry.files.length === 1 ? "file" : "files"
+                                  } · Download`
+                                : `${
+                                    entry.kind === "quiz" ? "Quiz" : "Handout"
+                                  } · +${entry.data.points} pts`}
                             </span>
                           </span>
                         </button>
@@ -513,14 +771,33 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
           <div className="flex-1 overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white p-6 dark:border-slate-800 dark:bg-[#111827] sm:p-9">
             {current.item.kind === "lesson" ? (
               <article className="mx-auto max-w-3xl space-y-6 select-none">
-                <div className="border-b border-[#EDF2F7] pb-5 dark:border-slate-800">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#64748B]">
-                    Day {current.day.day_number} · Lesson Notes
-                  </p>
-                  <h1 className="mt-1.5 font-headline text-[26px] font-bold leading-tight tracking-[-0.02em] text-[#05192D] dark:text-white sm:text-[28px]">
-                    {current.item.data.title}
-                  </h1>
-                </div>
+                {(() => {
+                  const hasHtml = Boolean(current.item.data.content_html?.trim());
+                  const duplicateHeading =
+                    hasHtml &&
+                    htmlContainsTitleAtTop(
+                      current.item.data.content_html,
+                      current.item.data.title
+                    );
+                  return (
+                    <div
+                      className={
+                        duplicateHeading
+                          ? "pb-1"
+                          : "border-b border-[#EDF2F7] pb-5 dark:border-slate-800"
+                      }
+                    >
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#64748B]">
+                        Day {current.day.day_number} · Lesson Notes
+                      </p>
+                      {!duplicateHeading && (
+                        <h1 className="mt-1.5 font-headline text-[26px] font-bold leading-tight tracking-[-0.02em] text-[#05192D] dark:text-white sm:text-[28px]">
+                          {current.item.data.title}
+                        </h1>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {current.item.data.content_html ? (
                   <div
@@ -609,6 +886,11 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
                   </div>
                 )}
               </article>
+            ) : current.item.kind === "practice" ? (
+              <PracticeFilesView
+                day={current.day}
+                files={current.item.files}
+              />
             ) : (
               <QuizPanel
                 key={current.item.data.id}
@@ -616,7 +898,7 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
                 dayNumber={current.day.day_number}
                 isCompleted={isCurrentCompleted}
                 onGraded={(pts) =>
-                  completeCourseItem(current.item.data.id, pts)
+                  completeCourseItem(current.item.kind === "quiz" ? current.item.data.id : "", pts)
                 }
                 onContinue={() =>
                   hasNext && setCurrentIndex((prev) => prev + 1)
@@ -659,16 +941,28 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
               <button
                 type="button"
                 onClick={() => {
-                  completeCourseItem(
-                    current.item.data.id,
-                    current.item.data.points
-                  );
+                  if (current.item.kind === "lesson") {
+                    completeCourseItem(
+                      current.item.data.id,
+                      current.item.data.points
+                    );
+                  }
                   if (hasNext) setCurrentIndex((prev) => prev + 1);
                 }}
                 className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#03EF62] px-5 py-2 text-[13px] font-bold text-[#05192D] transition hover:bg-[#02D958] cursor-pointer"
               >
                 {isCurrentCompleted ? "Next" : "Got It!"}
                 {hasNext && <ArrowRight className="h-4 w-4" />}
+              </button>
+            )}
+            {current.item.kind === "practice" && hasNext && (
+              <button
+                type="button"
+                onClick={() => setCurrentIndex((prev) => prev + 1)}
+                className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#03EF62] px-5 py-2 text-[13px] font-bold text-[#05192D] transition hover:bg-[#02D958] cursor-pointer"
+              >
+                Next
+                <ArrowRight className="h-4 w-4" />
               </button>
             )}
           </div>
@@ -679,14 +973,16 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
       <footer className="flex h-9 shrink-0 items-center justify-center border-t border-[#E2E8F0] bg-white px-4 dark:border-slate-800 dark:bg-[#111827]">
         <div className="flex w-full max-w-xs items-center gap-2">
           {flatItems.map((entry) => {
-            const done = completedIds.includes(entry.item.data.id);
-            const active = entry.item.data.id === current.item.data.id;
+            const entryId = getEntryId(entry.item);
+            const done =
+              entry.item.kind !== "practice" && completedIds.includes(entryId);
+            const active = entryId === currentEntryId;
             return (
               <button
-                key={entry.item.data.id}
+                key={entryId}
                 type="button"
-                onClick={() => jumpToId(entry.item.data.id)}
-                aria-label={entry.item.data.title}
+                onClick={() => jumpToId(entryId)}
+                aria-label={getEntryTitle(entry.item)}
                 className={`h-1.5 flex-1 rounded-full transition-colors cursor-pointer ${
                   done
                     ? "bg-[#03EF62]"

@@ -8,7 +8,23 @@ from fastapi import UploadFile
 from app.core.config import get_settings
 from app.core.exceptions import AppError
 
-ALLOWED_EXTENSIONS = {".pdf", ".docx", ".xlsx", ".xls", ".csv", ".pptx", ".ppt"}
+ALLOWED_EXTENSIONS = {
+    ".pdf",
+    ".docx",
+    ".doc",
+    ".xlsx",
+    ".xls",
+    ".csv",
+    ".pptx",
+    ".ppt",
+    ".zip",
+    ".txt",
+    ".json",
+    ".sql",
+    ".py",
+    ".ipynb",
+    ".bas",
+}
 
 
 def sanitize_filename(name: str) -> str:

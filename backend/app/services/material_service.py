@@ -122,8 +122,8 @@ def serialize_student_course_detail(course: Course) -> StudentCourseDetailOut:
                     for lesson in sorted(day.lessons, key=lambda l: l.order_index)
                 ],
                 quizzes=[serialize_student_quiz(quiz) for quiz in day.quizzes],
-                # Never expose handout/quiz PDF download links to students; only read-only content
-                materials=[],
+                # Expose ONLY practice files for student download; handout/quiz PDFs stay read-only
+                materials=[serialize_material(m) for m in day.materials if m.slot == "practice"],
             )
             for day in published_days
         ],

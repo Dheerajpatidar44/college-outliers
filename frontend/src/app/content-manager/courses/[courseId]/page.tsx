@@ -1,24 +1,30 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft,
-  CheckCircle2,
+  Check,
+  Download,
   ExternalLink,
+  FileSpreadsheet,
   FileText,
+  FolderArchive,
   HelpCircle,
+  Loader2,
   Plus,
   RefreshCw,
   Trash2,
   UploadCloud,
 } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, getDownloadUrl } from "@/lib/api";
 import type {
   CourseDayDetailDto,
   CourseDetailDto,
+  LessonDto,
   LessonSection,
+  QuizDto,
 } from "@/types/course";
 import { InlineLessonEditor } from "@/components/content-manager/inline-lesson-editor";
 import {
@@ -52,139 +58,533 @@ function sectionsToHtml(sections: LessonSection[]): string {
     .join("\n");
 }
 
-function getLessonHtml(day: CourseDayDetailDto): string {
-  const lesson = day.lessons[0];
+function getLessonHtml(lesson: LessonDto | undefined): string {
   if (!lesson) return "";
   if (lesson.content_html?.trim()) return lesson.content_html;
   if (lesson.sections_json?.length) return sectionsToHtml(lesson.sections_json);
   return "";
 }
 
+function mapQuizQuestions(quiz: QuizDto | undefined): EditableQuestion[] {
+  if (!quiz) return [];
+  return quiz.questions.map((q) => ({
+    question_text: q.question_text,
+    options_json: [...q.options_json],
+    correct_index: q.correct_index,
+    explanation: q.explanation ?? "",
+  }));
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+type SaveState = "idle" | "saving" | "saved" | "error";
+
 export default function CourseDayStudioPage() {
   const params = useParams<{ courseId: string }>();
   const courseId = params.courseId;
 
   const [course, setCourse] = useState<CourseDetailDto | null>(null);
-  const [selectedDayId, setSelectedDayId] = useState<string>("");
-  const [activeTab, setActiveTab] = useState<"notes" | "quiz">("notes");
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [selectedDayId, setSelectedDayId] = useState("");
+  const [activeTab, setActiveTab] = useState<"notes" | "quiz" | "practice">("notes");
+  const [selectedLessonId, setSelectedLessonId] = useState("");
+  const [selectedQuizId, setSelectedQuizId] = useState("");
+  const [autoPublish, setAutoPublish] = useState(true);
 
-  // Draft state for currently selected Day
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [saveState, setSaveState] = useState<SaveState>("idle");
+  const [error, setError] = useState<string | null>(null);
+
+  // Editable draft fields
   const [dayTitle, setDayTitle] = useState("");
+  const [lessonTitle, setLessonTitle] = useState("");
   const [notesHtml, setNotesHtml] = useState("");
   const [notesPoints, setNotesPoints] = useState(20);
   const [quizTitle, setQuizTitle] = useState("");
   const [quizPoints, setQuizPoints] = useState(50);
   const [quizQuestions, setQuizQuestions] = useState<EditableQuestion[]>([]);
 
-  const hydrateDayDraft = useCallback((day: CourseDayDetailDto | undefined) => {
-    if (!day) return;
-    setDayTitle(day.title);
-    setNotesHtml(getLessonHtml(day));
-    setNotesPoints(day.lessons[0]?.points ?? 20);
+  const skipAutoSaveRef = useRef(true);
+  const saveTimerRef = useRef<number | null>(null);
+  const lastNotesSnapshotRef = useRef("");
+  const lastQuizSnapshotRef = useRef("");
 
-    const quiz = day.quizzes[0];
-    setQuizTitle(quiz?.title ?? `Day ${day.day_number} Quiz`);
-    setQuizPoints(quiz?.points ?? 50);
-    setQuizQuestions(
-      quiz
-        ? quiz.questions.map((q) => ({
-            question_text: q.question_text,
-            options_json: [...q.options_json],
-            correct_index: q.correct_index,
-            explanation: q.explanation ?? "",
-          }))
-        : []
-    );
-  }, []);
-
-  const flashNotice = (msg: string) => {
-    setNotice(msg);
-    window.setTimeout(() => {
-      setNotice((prev) => (prev === msg ? null : prev));
-    }, 3000);
-  };
-
-  const loadCourse = useCallback(
-    async (keepDayId?: string) => {
-      if (!courseId) return;
-      setLoading(true);
-      setError(null);
-      try {
-        const data = await api.getCourse(courseId);
-        setCourse(data);
-        const targetId =
-          (keepDayId && data.days.some((d) => d.id === keepDayId) && keepDayId) ||
-          (selectedDayId && data.days.some((d) => d.id === selectedDayId) && selectedDayId) ||
-          data.days[0]?.id ||
-          "";
-        setSelectedDayId(targetId);
-        hydrateDayDraft(data.days.find((d) => d.id === targetId));
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load course");
-      } finally {
-        setLoading(false);
+  const hydrateDay = useCallback(
+    (day: CourseDayDetailDto | undefined, preferredLessonId?: string, preferredQuizId?: string) => {
+      skipAutoSaveRef.current = true;
+      if (!day) {
+        setDayTitle("");
+        setSelectedLessonId("");
+        setSelectedQuizId("");
+        setLessonTitle("");
+        setNotesHtml("");
+        setQuizTitle("");
+        setQuizQuestions([]);
+        lastNotesSnapshotRef.current = "";
+        lastQuizSnapshotRef.current = "";
+        return;
       }
+
+      setDayTitle(day.title);
+
+      const lesson =
+        (preferredLessonId && day.lessons.find((l) => l.id === preferredLessonId)) ||
+        day.lessons[0];
+      const nextLessonTitle = lesson?.title ?? day.title;
+      const nextNotesHtml = getLessonHtml(lesson);
+      const nextNotesPoints = lesson?.points ?? 20;
+      setSelectedLessonId(lesson?.id ?? "");
+      setLessonTitle(nextLessonTitle);
+      setNotesHtml(nextNotesHtml);
+      setNotesPoints(nextNotesPoints);
+      lastNotesSnapshotRef.current = JSON.stringify({
+        dayId: day.id,
+        lessonId: lesson?.id ?? "",
+        dayTitle: day.title,
+        lessonTitle: nextLessonTitle,
+        notesPoints: nextNotesPoints,
+        notesHtml: nextNotesHtml,
+      });
+
+      const quiz =
+        (preferredQuizId && day.quizzes.find((q) => q.id === preferredQuizId)) ||
+        day.quizzes[0];
+      const nextQuizTitle = quiz?.title ?? `Day ${day.day_number} Quiz`;
+      const nextQuizPoints = quiz?.points ?? 50;
+      const nextQuestions = mapQuizQuestions(quiz);
+      setSelectedQuizId(quiz?.id ?? "");
+      setQuizTitle(nextQuizTitle);
+      setQuizPoints(nextQuizPoints);
+      setQuizQuestions(nextQuestions);
+      lastQuizSnapshotRef.current = JSON.stringify({
+        dayId: day.id,
+        quizId: quiz?.id ?? "",
+        quizTitle: nextQuizTitle,
+        quizPoints: nextQuizPoints,
+        questions: nextQuestions,
+      });
+      setSaveState("idle");
+
+      window.setTimeout(() => {
+        skipAutoSaveRef.current = false;
+      }, 120);
     },
-    [courseId, selectedDayId, hydrateDayDraft]
+    []
   );
 
+  // Initial load
   useEffect(() => {
-    void loadCourse();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [courseId]);
+    if (!courseId) return;
+    let active = true;
+    setLoading(true);
+    setError(null);
+    api
+      .getCourse(courseId)
+      .then((data) => {
+        if (!active) return;
+        setCourse(data);
+        const firstDay = data.days[0];
+        setSelectedDayId(firstDay?.id ?? "");
+        hydrateDay(firstDay);
+      })
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : "Failed to load course");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [courseId, hydrateDay]);
 
   const selectedDay = course?.days.find((d) => d.id === selectedDayId) ?? null;
+  const activeLesson =
+    selectedDay?.lessons.find((l) => l.id === selectedLessonId) ??
+    selectedDay?.lessons[0] ??
+    null;
+  const activeQuiz =
+    selectedDay?.quizzes.find((q) => q.id === selectedQuizId) ??
+    selectedDay?.quizzes[0] ??
+    null;
+  const practiceFiles =
+    selectedDay?.materials.filter((m) => m.slot === "practice") ?? [];
+
+  // Patch just ONE Day inside React state (no full 16-day reload!)
+  const patchDayInState = useCallback(
+    (updatedDay: CourseDayDetailDto, alsoPublishCourse?: boolean) => {
+      setCourse((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          status: alsoPublishCourse ? "published" : prev.status,
+          days: prev.days.map((d) => (d.id === updatedDay.id ? updatedDay : d)),
+        };
+      });
+    },
+    []
+  );
+
+  const activeLessonId = activeLesson?.id ?? "";
+  const activeQuizId = activeQuiz?.id ?? "";
+  const currentDayNumber = selectedDay?.day_number ?? 1;
+  const currentDayServerTitle = selectedDay?.title ?? "";
+
+  // Debounced auto-save for Notes & Day title (primitive deps + snapshot diff = zero loops)
+  useEffect(() => {
+    if (skipAutoSaveRef.current || !selectedDayId || activeTab !== "notes") return;
+    if (!activeLessonId && !notesHtml.trim()) return;
+
+    const snapshot = JSON.stringify({
+      dayId: selectedDayId,
+      lessonId: activeLessonId,
+      dayTitle,
+      lessonTitle,
+      notesPoints,
+      notesHtml,
+    });
+    if (snapshot === lastNotesSnapshotRef.current) return;
+
+    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    setSaveState("saving");
+
+    saveTimerRef.current = window.setTimeout(async () => {
+      try {
+        const cleanDayTitle = dayTitle.trim() || `Day ${currentDayNumber}`;
+        if (cleanDayTitle !== currentDayServerTitle) {
+          await api.updateDay(selectedDayId, { title: cleanDayTitle });
+        }
+
+        if (activeLessonId) {
+          const saved = await api.updateLesson(activeLessonId, {
+            title: lessonTitle.trim() || cleanDayTitle,
+            points: Number(notesPoints) || 20,
+            content_html: notesHtml || "<p></p>",
+          });
+          lastNotesSnapshotRef.current = snapshot;
+          setCourse((prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              days: prev.days.map((d) =>
+                d.id !== selectedDayId
+                  ? d
+                  : {
+                      ...d,
+                      title: cleanDayTitle,
+                      lessons: d.lessons.map((l) => (l.id === saved.id ? saved : l)),
+                    }
+              ),
+            };
+          });
+        } else {
+          lastNotesSnapshotRef.current = snapshot;
+        }
+        setSaveState("saved");
+      } catch (err) {
+        setSaveState("error");
+        setError(err instanceof Error ? err.message : "Auto-save failed");
+      }
+    }, 1000);
+
+    return () => {
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    };
+  }, [
+    dayTitle,
+    lessonTitle,
+    notesHtml,
+    notesPoints,
+    activeTab,
+    selectedDayId,
+    activeLessonId,
+    currentDayNumber,
+    currentDayServerTitle,
+  ]);
+
+  // Debounced auto-save for Quiz (primitive deps + snapshot diff + valid question check)
+  useEffect(() => {
+    if (skipAutoSaveRef.current || !selectedDayId || activeTab !== "quiz" || !activeQuizId) {
+      return;
+    }
+
+    const snapshot = JSON.stringify({
+      dayId: selectedDayId,
+      quizId: activeQuizId,
+      quizTitle,
+      quizPoints,
+      questions: quizQuestions,
+    });
+    if (snapshot === lastQuizSnapshotRef.current) return;
+
+    // Avoid sending incomplete/blank questions that trigger 422 while still typing
+    const hasInvalidQuestion = quizQuestions.some(
+      (q) =>
+        !q.question_text.trim() ||
+        q.options_json.length < 2 ||
+        q.options_json.some((opt) => !opt.trim())
+    );
+    if (hasInvalidQuestion) return;
+
+    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    setSaveState("saving");
+
+    saveTimerRef.current = window.setTimeout(async () => {
+      try {
+        const saved = await api.updateQuiz(activeQuizId, {
+          title: quizTitle.trim() || `Day ${currentDayNumber} Quiz`,
+          points: Number(quizPoints) || 50,
+          questions: quizQuestions,
+        });
+        lastQuizSnapshotRef.current = snapshot;
+        setCourse((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            days: prev.days.map((d) =>
+              d.id !== selectedDayId
+                ? d
+                : {
+                    ...d,
+                    quizzes: d.quizzes.map((q) => (q.id === saved.id ? saved : q)),
+                  }
+            ),
+          };
+        });
+        setSaveState("saved");
+      } catch (err) {
+        setSaveState("error");
+        setError(err instanceof Error ? err.message : "Quiz auto-save failed");
+      }
+    }, 1000);
+
+    return () => {
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    };
+  }, [quizTitle, quizPoints, quizQuestions, activeTab, selectedDayId, activeQuizId, currentDayNumber]);
 
   const handleSelectDay = (day: CourseDayDetailDto) => {
+    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
     setSelectedDayId(day.id);
-    hydrateDayDraft(day);
+    hydrateDay(day);
     setError(null);
+  };
+
+  const handleSelectLesson = (lesson: LessonDto) => {
+    skipAutoSaveRef.current = true;
+    const html = getLessonHtml(lesson);
+    setSelectedLessonId(lesson.id);
+    setLessonTitle(lesson.title);
+    setNotesHtml(html);
+    setNotesPoints(lesson.points);
+    lastNotesSnapshotRef.current = JSON.stringify({
+      dayId: selectedDayId,
+      lessonId: lesson.id,
+      dayTitle,
+      lessonTitle: lesson.title,
+      notesPoints: lesson.points,
+      notesHtml: html,
+    });
+    window.setTimeout(() => {
+      skipAutoSaveRef.current = false;
+    }, 80);
+  };
+
+  const handleSelectQuiz = (quiz: QuizDto) => {
+    skipAutoSaveRef.current = true;
+    const qs = mapQuizQuestions(quiz);
+    setSelectedQuizId(quiz.id);
+    setQuizTitle(quiz.title);
+    setQuizPoints(quiz.points);
+    setQuizQuestions(qs);
+    lastQuizSnapshotRef.current = JSON.stringify({
+      dayId: selectedDayId,
+      quizId: quiz.id,
+      quizTitle: quiz.title,
+      quizPoints: quiz.points,
+      questions: qs,
+    });
+    window.setTimeout(() => {
+      skipAutoSaveRef.current = false;
+    }, 80);
+  };
+
+  const handleToggleDayStatus = async () => {
+    if (!selectedDay || !course) return;
+    const nextStatus = selectedDay.status === "published" ? "draft" : "published";
+    try {
+      const updatedDay = await api.updateDay(selectedDay.id, { status: nextStatus });
+      if (nextStatus === "published" && course.status !== "published") {
+        await api.updateCourse(course.id, { status: "published" });
+      }
+      patchDayInState(updatedDay, nextStatus === "published");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update status");
+    }
   };
 
   const handleAddDay = async () => {
     if (!course) return;
     setError(null);
-    const nextNum =
-      course.days.reduce((max, d) => Math.max(max, d.day_number), 0) + 1;
+    const nextNum = course.days.reduce((m, d) => Math.max(m, d.day_number), 0) + 1;
     try {
       const created = await api.createDay(course.id, {
         day_number: nextNum,
         title: `Day ${nextNum}`,
-        status: "draft",
+        status: autoPublish ? "published" : "draft",
       });
-      await loadCourse(created.id);
-      flashNotice(`Added Day ${nextNum}`);
+      setCourse((prev) =>
+        prev ? { ...prev, total_days: Math.max(prev.total_days, nextNum), days: [...prev.days, created] } : prev
+      );
+      setSelectedDayId(created.id);
+      hydrateDay(created);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to add day");
     }
   };
 
-  const handleUploadFile = async (
+  const handleDeleteDay = async (day: CourseDayDetailDto) => {
+    const hasContent = day.lessons.length > 0 || day.quizzes.length > 0 || day.materials.length > 0;
+    if (
+      hasContent &&
+      !window.confirm(`Delete Day ${day.day_number} (${day.title}) and all its notes & quizzes?`)
+    ) {
+      return;
+    }
+    setError(null);
+    try {
+      await api.deleteDay(day.id);
+      setCourse((prev) => {
+        if (!prev) return prev;
+        const remaining = prev.days.filter((d) => d.id !== day.id);
+        if (selectedDayId === day.id) {
+          const fallback = remaining[0];
+          setSelectedDayId(fallback?.id ?? "");
+          hydrateDay(fallback);
+        }
+        return { ...prev, days: remaining };
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete day");
+    }
+  };
+
+  const handleAddBlankNote = async () => {
+    if (!selectedDay) return;
+    setError(null);
+    try {
+      const created = await api.createDayLesson(selectedDay.id, {
+        title: `Note ${selectedDay.lessons.length + 1}`,
+        points: 20,
+        content_html: "<p></p>",
+      });
+      const updatedDay: CourseDayDetailDto = {
+        ...selectedDay,
+        lessons: [...selectedDay.lessons, created],
+      };
+      patchDayInState(updatedDay);
+      handleSelectLesson(created);
+      setActiveTab("notes");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to add note");
+    }
+  };
+
+  const handleDeleteLesson = async (lessonId: string) => {
+    if (!selectedDay) return;
+    try {
+      await api.deleteLesson(lessonId);
+      const remaining = selectedDay.lessons.filter((l) => l.id !== lessonId);
+      const updatedDay = { ...selectedDay, lessons: remaining };
+      patchDayInState(updatedDay);
+      hydrateDay(updatedDay, remaining[0]?.id, activeQuiz?.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete note");
+    }
+  };
+
+  const handleAddBlankQuiz = async () => {
+    if (!selectedDay) return;
+    setError(null);
+    try {
+      const created = await api.createDayQuiz(selectedDay.id, {
+        title: `Quiz ${selectedDay.quizzes.length + 1}`,
+        points: 50,
+        questions: [
+          {
+            question_text: "",
+            options_json: ["", "", "", ""],
+            correct_index: 0,
+            explanation: "",
+          },
+        ],
+      });
+      const updatedDay: CourseDayDetailDto = {
+        ...selectedDay,
+        quizzes: [...selectedDay.quizzes, created],
+      };
+      patchDayInState(updatedDay);
+      handleSelectQuiz(created);
+      setActiveTab("quiz");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create quiz");
+    }
+  };
+
+  const handleDeleteQuiz = async (quizId: string) => {
+    if (!selectedDay) return;
+    try {
+      await api.deleteQuiz(quizId);
+      const remaining = selectedDay.quizzes.filter((q) => q.id !== quizId);
+      const updatedDay = { ...selectedDay, quizzes: remaining };
+      patchDayInState(updatedDay);
+      hydrateDay(updatedDay, activeLesson?.id, remaining[0]?.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete quiz");
+    }
+  };
+
+  const handleFastUpload = async (
     slot: "handout" | "quiz",
+    mode: "append" | "replace",
     fileList: FileList | null
   ) => {
     if (!fileList || fileList.length === 0 || !course || !selectedDay) return;
     setUploading(true);
     setError(null);
     try {
-      await api.uploadMaterial(course.id, {
+      const updatedDay = await api.uploadToDayFast(course.id, selectedDay.id, {
         file: fileList[0],
         slot,
-        dayId: selectedDay.id,
-        autoParse: true,
+        mode,
+        targetItemId:
+          mode === "replace"
+            ? slot === "handout"
+              ? activeLesson?.id
+              : activeQuiz?.id
+            : undefined,
+        autoPublish,
       });
-      await loadCourse(selectedDay.id);
-      setActiveTab(slot === "quiz" ? "quiz" : "notes");
-      flashNotice(
+      patchDayInState(updatedDay, autoPublish);
+      const newestLessonId =
         slot === "handout"
-          ? "Notes imported into editor!"
-          : "Quiz questions extracted!"
-      );
+          ? mode === "replace" && activeLesson
+            ? activeLesson.id
+            : updatedDay.lessons[updatedDay.lessons.length - 1]?.id
+          : activeLesson?.id;
+      const newestQuizId =
+        slot === "quiz"
+          ? mode === "replace" && activeQuiz
+            ? activeQuiz.id
+            : updatedDay.quizzes[updatedDay.quizzes.length - 1]?.id
+          : activeQuiz?.id;
+      hydrateDay(updatedDay, newestLessonId, newestQuizId);
+      setActiveTab(slot === "quiz" ? "quiz" : "notes");
+      setSaveState("saved");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed");
     } finally {
@@ -192,59 +592,62 @@ export default function CourseDayStudioPage() {
     }
   };
 
-  const handleSaveDay = async (publishNow: boolean) => {
-    if (!course || !selectedDay) return;
-    setSaving(true);
+  const handleUploadPracticeFiles = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0 || !course || !selectedDay) return;
+    setUploading(true);
     setError(null);
     try {
-      const cleanTitle = dayTitle.trim() || `Day ${selectedDay.day_number}`;
-      // 1. Update Day title & status
-      await api.updateDay(selectedDay.id, {
-        title: cleanTitle,
-        ...(publishNow ? { status: "published" } : {}),
-      });
-
-      // 2. Save active tab content cleanly
-      if (activeTab === "notes") {
-        await api.upsertDayLesson(selectedDay.id, {
-          title: cleanTitle,
-          points: Number(notesPoints) || 20,
-          content_html: notesHtml || "<p></p>",
-        });
-      } else if (selectedDay.quizzes[0] && quizQuestions.length > 0) {
-        await api.updateQuiz(selectedDay.quizzes[0].id, {
-          title: quizTitle.trim() || `Day ${selectedDay.day_number} Quiz`,
-          points: Number(quizPoints) || 50,
-          questions: quizQuestions,
+      let latestDay = selectedDay;
+      for (const file of Array.from(fileList)) {
+        latestDay = await api.uploadToDayFast(course.id, selectedDay.id, {
+          file,
+          slot: "practice",
+          mode: "append",
+          autoPublish,
         });
       }
-
-      // 3. Auto-publish course when publishing a day so student sees it immediately!
-      if (publishNow && course.status !== "published") {
-        await api.updateCourse(course.id, { status: "published" });
-      }
-
-      await loadCourse(selectedDay.id);
-      flashNotice(
-        publishNow
-          ? `Day ${selectedDay.day_number} saved & live for students!`
-          : `Day ${selectedDay.day_number} draft saved.`
-      );
+      patchDayInState(latestDay, autoPublish);
+      setActiveTab("practice");
+      setSaveState("saved");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save changes");
+      setError(err instanceof Error ? err.message : "Practice file upload failed");
     } finally {
-      setSaving(false);
+      setUploading(false);
     }
   };
 
-  const handleDeleteQuiz = async () => {
-    if (!selectedDay?.quizzes[0]) return;
+  const handleDeletePracticeFile = async (materialId: string) => {
+    if (!selectedDay) return;
+    setError(null);
     try {
-      await api.deleteQuiz(selectedDay.quizzes[0].id);
-      await loadCourse(selectedDay.id);
-      flashNotice("Quiz removed");
+      await api.deleteMaterial(materialId);
+      const updatedDay: CourseDayDetailDto = {
+        ...selectedDay,
+        materials: selectedDay.materials.filter((m) => m.id !== materialId),
+      };
+      patchDayInState(updatedDay);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to remove quiz");
+      setError(err instanceof Error ? err.message : "Failed to delete file");
+    }
+  };
+
+  const hasDraftReadyDays =
+    course?.days.some(
+      (d) =>
+        d.status === "draft" && (d.lessons.length > 0 || d.quizzes.length > 0)
+    ) ?? false;
+
+  const handlePublishAll = async () => {
+    if (!course) return;
+    setSaveState("saving");
+    setError(null);
+    try {
+      const updated = await api.publishAllCourse(course.id);
+      setCourse(updated);
+      setSaveState("saved");
+    } catch (err) {
+      setSaveState("error");
+      setError(err instanceof Error ? err.message : "Failed to publish all");
     }
   };
 
@@ -290,7 +693,7 @@ export default function CourseDayStudioPage() {
               {course.title}
             </h1>
             <span
-              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                 course.status === "published"
                   ? "bg-[#E3F9F1] text-[#053B2C] dark:bg-emerald-500/15 dark:text-[#03EF62]"
                   : "bg-[#FFF3E4] text-[#9A3412] dark:bg-amber-500/15 dark:text-amber-300"
@@ -301,7 +704,26 @@ export default function CourseDayStudioPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          {hasDraftReadyDays && (
+            <button
+              type="button"
+              onClick={() => void handlePublishAll()}
+              className="rounded-[6px] bg-[#03EF62] px-3.5 py-1.5 text-[12.5px] font-bold text-[#05192D] transition hover:bg-[#02D958] cursor-pointer"
+            >
+              Publish All Drafts
+            </button>
+          )}
+          <label className="inline-flex items-center gap-2 text-[12px] font-semibold text-[#475569] dark:text-slate-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={autoPublish}
+              onChange={(e) => setAutoPublish(e.target.checked)}
+              className="h-4 w-4 rounded accent-[#05192D]"
+            />
+            Auto-publish uploads
+          </label>
+
           {course.status === "published" && (
             <Link
               href={`/courses/${course.slug}`}
@@ -320,16 +742,9 @@ export default function CourseDayStudioPage() {
         </div>
       )}
 
-      {notice && (
-        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-[#E3F9F1] px-4 py-2.5 text-[13px] font-semibold text-[#053B2C] dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-[#03EF62]">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{notice}</span>
-        </div>
-      )}
-
       {/* 2-Column Workspace */}
       <div className="grid gap-5 lg:grid-cols-[240px_1fr]">
-        {/* Left Slim Day Rail */}
+        {/* Left Slim Day Rail with Delete */}
         <aside className="flex flex-col rounded-xl border border-[#E2E8F0] bg-white p-2.5 dark:border-slate-800 dark:bg-[#111827] lg:sticky lg:top-20 lg:max-h-[calc(100vh-120px)]">
           <p className="px-2.5 pb-2 pt-1 text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#64748B]">
             Days ({course.days.length})
@@ -347,44 +762,59 @@ export default function CourseDayStudioPage() {
                     : "bg-[#CBD5E1] dark:bg-slate-600";
 
               return (
-                <button
+                <div
                   key={day.id}
-                  type="button"
-                  onClick={() => handleSelectDay(day)}
-                  className={`flex shrink-0 items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-left text-[13px] transition cursor-pointer lg:w-full ${
+                  className={`group flex shrink-0 items-center justify-between gap-1 rounded-[6px] px-2.5 py-2 transition lg:w-full ${
                     active
                       ? "bg-[#05192D] text-white dark:bg-[#03EF62] dark:text-[#05192D]"
                       : "text-[#334155] hover:bg-[#F1F5F9] dark:text-slate-300 dark:hover:bg-slate-800"
                   }`}
                 >
-                  <span className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} />
-                  <span className="min-w-0 flex-1 truncate font-semibold">
-                    Day {day.day_number}
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectDay(day)}
+                    className="flex min-w-0 flex-1 items-center gap-2.5 text-left text-[13px] cursor-pointer"
+                  >
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} />
+                    <span className="truncate font-semibold">
+                      Day {day.day_number}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteDay(day)}
+                    aria-label={`Delete Day ${day.day_number}`}
+                    title={`Delete Day ${day.day_number}`}
+                    className={`rounded p-0.5 opacity-0 transition group-hover:opacity-100 cursor-pointer ${
+                      active
+                        ? "hover:bg-white/15 text-white/80 dark:text-[#05192D]"
+                        : "hover:bg-rose-50 hover:text-rose-600 text-[#94A3B8]"
+                    }`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               );
             })}
           </div>
 
           <button
             type="button"
-            onClick={handleAddDay}
-            className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-[6px] border border-dashed border-[#CBD5E1] py-2 text-[12.5px] font-semibold text-[#475569] transition hover:border-[#05192D] hover:text-[#05192D] dark:border-slate-700 dark:text-slate-300 dark:hover:border-[#03EF62] cursor-pointer"
+            onClick={() => void handleAddDay()}
+            className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-[6px] border border-dashed border-[#CBD5E1] py-2 text-[12.5px] font-semibold text-[#475569] transition hover:border-[#05192D] hover:text-[#05192D] dark:border-slate-700 dark:text-slate-300 cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             Add Day
           </button>
         </aside>
 
-        {/* Right Full Workspace for Selected Day */}
+        {/* Right Full Workspace */}
         {!selectedDay ? (
           <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-white p-12 text-center dark:border-slate-700 dark:bg-[#111827]">
-            <p className="font-headline text-[16px] font-bold">
-              No days yet
-            </p>
+            <p className="font-headline text-[16px] font-bold">No days yet</p>
             <button
               type="button"
-              onClick={handleAddDay}
+              onClick={() => void handleAddDay()}
               className="mt-4 inline-flex items-center gap-1.5 rounded-[6px] bg-[#03EF62] px-4 py-2 text-[13px] font-bold text-[#05192D] cursor-pointer"
             >
               <Plus className="h-4 w-4" />
@@ -393,7 +823,7 @@ export default function CourseDayStudioPage() {
           </div>
         ) : (
           <section className="min-w-0 space-y-4">
-            {/* Selected Day Top Action Bar */}
+            {/* Selected Day Top Bar (Auto-save indicator + 1-click Live/Draft toggle) */}
             <div className="flex flex-col gap-3 rounded-xl border border-[#E2E8F0] bg-white p-4 dark:border-slate-800 dark:bg-[#111827] sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 flex-1 items-center gap-3">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#05192D] text-[12.5px] font-bold text-[#03EF62]">
@@ -407,36 +837,36 @@ export default function CourseDayStudioPage() {
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+              <div className="flex items-center gap-2.5">
+                {saveState === "saving" && (
+                  <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#64748B]">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Saving...
+                  </span>
+                )}
+                {saveState === "saved" && (
+                  <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#059669] dark:text-[#03EF62]">
+                    <Check className="h-3.5 w-3.5" />
+                    Saved
+                  </span>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => void handleToggleDayStatus()}
+                  title="Click to toggle Live / Draft"
+                  className={`rounded-full px-3 py-1 text-[12px] font-bold transition cursor-pointer ${
                     selectedDay.status === "published"
-                      ? "bg-[#E3F9F1] text-[#053B2C] dark:bg-emerald-500/15 dark:text-[#03EF62]"
-                      : "bg-[#FFF3E4] text-[#9A3412] dark:bg-amber-500/15 dark:text-amber-300"
+                      ? "bg-[#E3F9F1] text-[#053B2C] hover:opacity-85 dark:bg-emerald-500/15 dark:text-[#03EF62]"
+                      : "bg-[#FFF3E4] text-[#9A3412] hover:opacity-85 dark:bg-amber-500/15 dark:text-amber-300"
                   }`}
                 >
                   {selectedDay.status === "published" ? "Live" : "Draft"}
-                </span>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => void handleSaveDay(false)}
-                  className="rounded-[6px] border border-[#CBD5E1] bg-white px-3.5 py-1.5 text-[12.5px] font-semibold text-[#05192D] hover:bg-[#F1F5F9] disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
-                >
-                  Save Draft
-                </button>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => void handleSaveDay(true)}
-                  className="rounded-[6px] bg-[#03EF62] px-4 py-1.5 text-[12.5px] font-bold text-[#05192D] hover:bg-[#02D958] disabled:opacity-50 cursor-pointer"
-                >
-                  {saving ? "Saving..." : "Save & Publish"}
                 </button>
               </div>
             </div>
 
-            {/* 2 Simple Tabs + Inline Upload Button */}
+            {/* Primary Tabs + Fast Upload Actions */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="inline-flex rounded-lg bg-[#E8ECEF] p-1 dark:bg-slate-800">
                 <button
@@ -449,7 +879,7 @@ export default function CourseDayStudioPage() {
                   }`}
                 >
                   <FileText className="h-4 w-4" />
-                  Notes
+                  Notes ({selectedDay.lessons.length})
                 </button>
                 <button
                   type="button"
@@ -461,103 +891,317 @@ export default function CourseDayStudioPage() {
                   }`}
                 >
                   <HelpCircle className="h-4 w-4" />
-                  Quiz
-                  {selectedDay.quizzes.length > 0 && (
-                    <span className="ml-0.5 rounded-full bg-[#E3F9F1] px-1.5 text-[10.5px] font-bold text-[#053B2C]">
-                      {selectedDay.quizzes[0].questions.length}
-                    </span>
-                  )}
+                  Quiz ({selectedDay.quizzes.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("practice")}
+                  className={`inline-flex items-center gap-1.5 rounded-[6px] px-4 py-1.5 text-[13px] font-semibold transition cursor-pointer ${
+                    activeTab === "practice"
+                      ? "bg-white text-[#05192D] shadow-sm dark:bg-[#111827] dark:text-white"
+                      : "text-[#475569] hover:text-[#05192D] dark:text-slate-300"
+                  }`}
+                >
+                  <FileSpreadsheet className="h-4 w-4" />
+                  Practice Files ({practiceFiles.length})
                 </button>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {activeTab === "notes" ? (
-                  <label className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#05192D] bg-white px-3.5 py-1.5 text-[12.5px] font-bold text-[#05192D] transition hover:bg-[#05192D] hover:text-white dark:border-[#03EF62] dark:bg-slate-900 dark:text-[#03EF62] cursor-pointer">
-                    {uploading ? (
-                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <UploadCloud className="h-3.5 w-3.5" />
-                    )}
-                    {uploading ? "Importing..." : "Upload .docx"}
-                    <input
-                      type="file"
-                      accept=".docx,.pdf"
-                      className="hidden"
-                      onChange={(e) => {
-                        void handleUploadFile("handout", e.target.files);
-                        e.target.value = "";
-                      }}
-                    />
-                  </label>
-                ) : (
                   <>
-                    <label className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#05192D] bg-white px-3.5 py-1.5 text-[12.5px] font-bold text-[#05192D] transition hover:bg-[#05192D] hover:text-white dark:border-[#03EF62] dark:bg-slate-900 dark:text-[#03EF62] cursor-pointer">
+                    {activeLesson && (
+                      <label className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#CBD5E1] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#05192D] hover:bg-[#F1F5F9] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer">
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        Replace Current
+                        <input
+                          type="file"
+                          accept=".docx,.pdf"
+                          className="hidden"
+                          onChange={(e) => {
+                            void handleFastUpload("handout", "replace", e.target.files);
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+                    )}
+                    <label className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#03EF62] px-3.5 py-1.5 text-[12.5px] font-bold text-[#05192D] transition hover:bg-[#02D958] cursor-pointer">
                       {uploading ? (
                         <RefreshCw className="h-3.5 w-3.5 animate-spin" />
                       ) : (
                         <UploadCloud className="h-3.5 w-3.5" />
                       )}
-                      {uploading ? "Extracting..." : "Upload Quiz .docx / .pdf"}
+                      {uploading ? "Uploading..." : "+ Upload Note (.docx)"}
                       <input
                         type="file"
                         accept=".docx,.pdf"
                         className="hidden"
                         onChange={(e) => {
-                          void handleUploadFile("quiz", e.target.files);
+                          void handleFastUpload("handout", "append", e.target.files);
                           e.target.value = "";
                         }}
                       />
                     </label>
-                    {selectedDay.quizzes.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={handleDeleteQuiz}
-                        className="inline-flex items-center gap-1 rounded-[6px] border border-rose-200 px-3 py-1.5 text-[12px] font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Remove
-                      </button>
-                    )}
                   </>
+                ) : activeTab === "quiz" ? (
+                  <label className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#03EF62] px-3.5 py-1.5 text-[12.5px] font-bold text-[#05192D] transition hover:bg-[#02D958] cursor-pointer">
+                    {uploading ? (
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <UploadCloud className="h-3.5 w-3.5" />
+                    )}
+                    {uploading ? "Extracting..." : "+ Upload Quiz (.docx / .pdf)"}
+                    <input
+                      type="file"
+                      accept=".docx,.pdf"
+                      className="hidden"
+                      onChange={(e) => {
+                        void handleFastUpload("quiz", "append", e.target.files);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                ) : (
+                  <label className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#03EF62] px-3.5 py-1.5 text-[12.5px] font-bold text-[#05192D] transition hover:bg-[#02D958] cursor-pointer">
+                    {uploading ? (
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <UploadCloud className="h-3.5 w-3.5" />
+                    )}
+                    {uploading ? "Uploading..." : "+ Upload Practice Files"}
+                    <input
+                      type="file"
+                      multiple
+                      accept=".xlsx,.xls,.csv,.pdf,.docx,.doc,.pptx,.ppt,.zip,.txt,.json,.sql,.py,.ipynb,.bas"
+                      className="hidden"
+                      onChange={(e) => {
+                        void handleUploadPracticeFiles(e.target.files);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
                 )}
               </div>
             </div>
 
-            {/* Active Tab Body */}
+            {/* Active Tab Content */}
             {activeTab === "notes" ? (
-              <div className="space-y-2.5">
-                <p className="text-[12px] text-[#64748B] dark:text-slate-400">
-                  Tip: Upload a <strong>Word (.docx)</strong> file so tables,
-                  headings, bold text, and lists appear identically to the
-                  original. Students see this exact read-only view with no PDF
-                  download button.
-                </p>
-                <InlineLessonEditor
-                  key={`${selectedDay.id}-${selectedDay.lessons[0]?.updated_at ?? "empty"}`}
-                  initialHtml={notesHtml}
-                  onChange={setNotesHtml}
-                />
+              <div className="space-y-3">
+                {/* Multi-Note Sub-Tabs */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {selectedDay.lessons.map((lesson, idx) => {
+                    const active = lesson.id === activeLesson?.id;
+                    return (
+                      <div
+                        key={lesson.id}
+                        className={`inline-flex items-center gap-1 rounded-[6px] border px-2.5 py-1 text-[12px] font-semibold transition ${
+                          active
+                            ? "border-[#05192D] bg-[#05192D] text-white dark:border-[#03EF62] dark:bg-[#03EF62] dark:text-[#05192D]"
+                            : "border-[#E2E8F0] bg-white text-[#475569] hover:border-[#94A3B8] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleSelectLesson(lesson)}
+                          className="max-w-[180px] truncate cursor-pointer"
+                        >
+                          {idx + 1}.{" "}
+                          {lesson.title.trim().toLowerCase() ===
+                          dayTitle.trim().toLowerCase()
+                            ? "Main Notes"
+                            : lesson.title}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteLesson(lesson.id)}
+                          title="Delete this note"
+                          className="ml-0.5 rounded p-0.5 opacity-70 hover:opacity-100 cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => void handleAddBlankNote()}
+                    className="inline-flex items-center gap-1 rounded-[6px] border border-dashed border-[#CBD5E1] bg-white px-2.5 py-1 text-[12px] font-semibold text-[#475569] hover:border-[#05192D] hover:text-[#05192D] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Blank Note
+                  </button>
+                </div>
+
+                {activeLesson ? (
+                  <InlineLessonEditor
+                    key={activeLesson.id}
+                    initialHtml={notesHtml}
+                    onChange={setNotesHtml}
+                  />
+                ) : (
+                  <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-white p-10 text-center dark:border-slate-700 dark:bg-[#111827]">
+                    <FileText className="mx-auto h-9 w-9 text-[#94A3B8]" />
+                    <p className="mt-3 font-headline text-[15px] font-bold text-[#05192D] dark:text-white">
+                      No notes in Day {selectedDay.day_number} yet
+                    </p>
+                    <p className="mt-1 text-[13px] text-[#64748B] dark:text-slate-400">
+                      Click <strong>+ Upload Note (.docx)</strong> to import exact
+                      tables &amp; styling (auto-publishes live!), or start a{" "}
+                      <strong>Blank Note</strong>.
+                    </p>
+                  </div>
+                )}
               </div>
-            ) : selectedDay.quizzes.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-white p-10 text-center dark:border-slate-700 dark:bg-[#111827]">
-                <HelpCircle className="mx-auto h-9 w-9 text-[#94A3B8]" />
-                <p className="mt-3 font-headline text-[15px] font-bold text-[#05192D] dark:text-white">
-                  No quiz for Day {selectedDay.day_number}
-                </p>
-                <p className="mt-1 text-[13px] text-[#64748B] dark:text-slate-400">
-                  Click <strong>Upload Quiz .docx / .pdf</strong> above to
-                  auto-extract MCQs right here.
-                </p>
+            ) : activeTab === "quiz" ? (
+              <div className="space-y-3">
+                {/* Multi-Quiz Sub-Tabs */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {selectedDay.quizzes.map((quiz, idx) => {
+                    const active = quiz.id === activeQuiz?.id;
+                    return (
+                      <div
+                        key={quiz.id}
+                        className={`inline-flex items-center gap-1 rounded-[6px] border px-2.5 py-1 text-[12px] font-semibold transition ${
+                          active
+                            ? "border-[#05192D] bg-[#05192D] text-white dark:border-[#03EF62] dark:bg-[#03EF62] dark:text-[#05192D]"
+                            : "border-[#E2E8F0] bg-white text-[#475569] hover:border-[#94A3B8] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleSelectQuiz(quiz)}
+                          className="max-w-[180px] truncate cursor-pointer"
+                        >
+                          {idx + 1}. {quiz.title}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteQuiz(quiz.id)}
+                          title="Delete this quiz"
+                          className="ml-0.5 rounded p-0.5 opacity-70 hover:opacity-100 cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => void handleAddBlankQuiz()}
+                    className="inline-flex items-center gap-1 rounded-[6px] border border-dashed border-[#CBD5E1] bg-white px-2.5 py-1 text-[12px] font-semibold text-[#475569] hover:border-[#05192D] hover:text-[#05192D] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Blank Quiz
+                  </button>
+                </div>
+
+                {activeQuiz ? (
+                  <InlineQuizEditor
+                    key={activeQuiz.id}
+                    title={quizTitle}
+                    points={quizPoints}
+                    questions={quizQuestions}
+                    onTitleChange={setQuizTitle}
+                    onPointsChange={setQuizPoints}
+                    onQuestionsChange={setQuizQuestions}
+                  />
+                ) : (
+                  <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-white p-10 text-center dark:border-slate-700 dark:bg-[#111827]">
+                    <HelpCircle className="mx-auto h-9 w-9 text-[#94A3B8]" />
+                    <p className="mt-3 font-headline text-[15px] font-bold text-[#05192D] dark:text-white">
+                      No quizzes in Day {selectedDay.day_number} yet
+                    </p>
+                    <p className="mt-1 text-[13px] text-[#64748B] dark:text-slate-400">
+                      Upload a Quiz `.docx`/`.pdf` or click{" "}
+                      <strong>Blank Quiz</strong> to add questions.
+                    </p>
+                  </div>
+                )}
               </div>
             ) : (
-              <InlineQuizEditor
-                title={quizTitle}
-                points={quizPoints}
-                questions={quizQuestions}
-                onTitleChange={setQuizTitle}
-                onPointsChange={setQuizPoints}
-                onQuestionsChange={setQuizQuestions}
-              />
+              <div className="space-y-3">
+                <p className="text-[12px] text-[#64748B] dark:text-slate-400">
+                  Every file uploaded here (Excel, CSV, ZIP, PDF, SQL, Python,
+                  PPTX, DOC, etc.) is directly{" "}
+                  <strong>downloadable by students</strong> inside Day{" "}
+                  {selectedDay.day_number}. You can upload multiple files per
+                  Day.
+                </p>
+
+                {practiceFiles.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-white p-10 text-center dark:border-slate-700 dark:bg-[#111827]">
+                    <FolderArchive className="mx-auto h-9 w-9 text-[#94A3B8]" />
+                    <p className="mt-3 font-headline text-[15px] font-bold text-[#05192D] dark:text-white">
+                      No practice files for Day {selectedDay.day_number} yet
+                    </p>
+                    <p className="mt-1 text-[13px] text-[#64748B] dark:text-slate-400">
+                      Click <strong>+ Upload Practice Files</strong> above to
+                      attach one or multiple downloadable files.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[#EDF2F7] overflow-hidden rounded-xl border border-[#E2E8F0] bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-[#111827]">
+                    {practiceFiles.map((file) => {
+                      const ext =
+                        file.original_filename.split(".").pop()?.toUpperCase() ||
+                        "FILE";
+                      const isSheet =
+                        ext === "XLSX" || ext === "XLS" || ext === "CSV";
+                      return (
+                        <div
+                          key={file.id}
+                          className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
+                        >
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span
+                              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${
+                                isSheet
+                                  ? "bg-[#E3F9F1] text-[#059669] dark:bg-emerald-500/15 dark:text-[#03EF62]"
+                                  : "bg-[#EDF0F7] text-[#05192D] dark:bg-slate-800 dark:text-slate-200"
+                              }`}
+                            >
+                              {isSheet ? (
+                                <FileSpreadsheet className="h-4 w-4" />
+                              ) : (
+                                <FileText className="h-4 w-4" />
+                              )}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate text-[13.5px] font-semibold text-[#05192D] dark:text-white">
+                                {file.original_filename}
+                              </p>
+                              <p className="text-[12px] text-[#64748B] tabular-nums dark:text-slate-400">
+                                {ext} · {formatBytes(file.file_size_bytes)} ·
+                                Downloadable by students
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <a
+                              href={getDownloadUrl(file.download_url)}
+                              className="inline-flex items-center gap-1 rounded-[5px] border border-[#CBD5E1] px-2.5 py-1.5 text-[12px] font-semibold text-[#05192D] hover:bg-[#F1F5F9] dark:border-slate-700 dark:text-slate-200"
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                              Download
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleDeletePracticeFile(file.id)
+                              }
+                              aria-label={`Delete ${file.original_filename}`}
+                              className="rounded p-1.5 text-[#94A3B8] hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             )}
           </section>
         )}

@@ -71,37 +71,51 @@ def grade_quiz_submission(
     if not questions:
         raise AppError("This quiz has no questions yet", status_code=400, code="EMPTY_QUIZ")
 
+    if quiz.status != "ready" or any(q.correct_index is None for q in questions):
+        raise AppError(
+            "This quiz's answer key is not ready yet. Please try again later.",
+            status_code=409,
+            code="QUIZ_NOT_READY",
+        )
+
+    total = len(questions)
+    base_pts = quiz.points // total
+    remainder = quiz.points % total
+
     results: list[GradedQuestionResult] = []
     correct_count = 0
+    points_earned = 0
 
-    for question in questions:
+    for idx, question in enumerate(questions):
+        q_points = base_pts + (1 if idx < remainder else 0)
         selected = payload.answers.get(str(question.id))
-        is_correct = (
-            question.correct_index is not None
-            and selected is not None
-            and selected == question.correct_index
-        )
+        is_correct = selected is not None and selected == question.correct_index
+        earned = q_points if is_correct else 0
         if is_correct:
             correct_count += 1
+            points_earned += earned
+
         results.append(
             GradedQuestionResult(
                 question_id=question.id,
                 selected_index=selected,
                 correct_index=question.correct_index,
                 is_correct=is_correct,
+                points_earned=earned,
                 explanation=question.explanation,
             )
         )
 
-    total = len(questions)
     score_percent = round((correct_count / total) * 100)
-    points_earned = quiz.points if score_percent >= 50 else round(quiz.points * (correct_count / total))
+    wrong_count = total - correct_count
 
     return StudentQuizSubmitResponse(
         quiz_id=quiz.id,
         total_questions=total,
         correct_count=correct_count,
+        wrong_count=wrong_count,
         score_percent=score_percent,
+        points_total=quiz.points,
         points_earned=points_earned,
         results=results,
     )

@@ -143,6 +143,29 @@ export const api = {
   listCourseMaterials: (courseId: string) =>
     request<CourseMaterial[]>(`/courses/${courseId}/materials`),
 
+  uploadToDayFast: (
+    courseId: string,
+    dayId: string,
+    payload: {
+      file: File;
+      slot: MaterialSlot;
+      mode: "replace" | "append";
+      targetItemId?: string;
+      autoPublish?: boolean;
+    }
+  ) => {
+    const form = new FormData();
+    form.append("file", payload.file);
+    form.append("slot", payload.slot);
+    form.append("mode", payload.mode);
+    if (payload.targetItemId) form.append("target_item_id", payload.targetItemId);
+    form.append("auto_publish", String(payload.autoPublish ?? true));
+    return request<CourseDayDetailDto>(
+      `/courses/${courseId}/days/${dayId}/upload-fast`,
+      { method: "POST", body: form }
+    );
+  },
+
   uploadMaterial: (
     courseId: string,
     payload: { file: File; slot: MaterialSlot; dayId?: string; dayNumber?: number; autoParse?: boolean }
@@ -176,6 +199,35 @@ export const api = {
     request<{ message: string }>(`/materials/${materialId}`, { method: "DELETE" }),
 
   // Lessons & Quizzes
+  createDayLesson: (
+    dayId: string,
+    payload: { title: string; points?: number; content_html: string }
+  ) =>
+    request<LessonDto>(`/days/${dayId}/lessons`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  createDayQuiz: (
+    dayId: string,
+    payload: {
+      title?: string;
+      points?: number;
+      questions: {
+        question_text: string;
+        options_json: string[];
+        correct_index: number | null;
+        explanation: string;
+      }[];
+    }
+  ) =>
+    request<QuizDto>(`/days/${dayId}/quizzes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
   upsertDayLesson: (
     dayId: string,
     payload: { title: string; points?: number; content_html: string }

@@ -155,23 +155,23 @@ export function CourseModal({
             </div>
           </div>
 
-          {!editingCourse && (
-            <div className="space-y-1.5">
-              <label className="text-[12px] font-semibold text-[#05192D] dark:text-slate-200">
-                Initial Day Slots (0–60)
-              </label>
-              <Input
-                type="number"
-                min={0}
-                max={60}
-                value={totalDays}
-                onChange={(e) => setTotalDays(Number(e.target.value))}
-              />
-              <p className="text-[11.5px] text-[#64748B] dark:text-slate-400">
-                Example: enter 16 to pre-create Day 1 to Day 16 upload slots.
-              </p>
-            </div>
-          )}
+          <div className="space-y-1.5">
+            <label className="text-[12px] font-semibold text-[#05192D] dark:text-slate-200">
+              Total Days (0–60)
+            </label>
+            <Input
+              type="number"
+              min={0}
+              max={60}
+              value={totalDays}
+              onChange={(e) => setTotalDays(Number(e.target.value))}
+            />
+            <p className="text-[11.5px] text-[#64748B] dark:text-slate-400">
+              {editingCourse
+                ? "Increase to add new Day slots, or reduce to remove empty trailing Days."
+                : "Example: enter 16 to pre-create Day 1 to Day 16 slots."}
+            </p>
+          </div>
 
           <div className="space-y-1.5">
             <label className="text-[12px] font-semibold text-[#05192D] dark:text-slate-200">

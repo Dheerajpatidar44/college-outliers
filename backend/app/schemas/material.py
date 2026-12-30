@@ -39,3 +39,4 @@ class BulkUploadResponse(BaseModel):
     skipped: int
     failed: int
     items: list[BulkUploadItemResult]
+

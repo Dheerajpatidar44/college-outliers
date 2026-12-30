@@ -82,10 +82,39 @@ _UNSAFE_CSS_RE = re.compile(r"(url\s*\(|expression\s*\(|javascript:|@import|beha
 _STYLE_ATTR_RE = re.compile(r'\sstyle="([^"]*)"', re.IGNORECASE)
 
 _NOISE_BLOCK_PATTERNS = [
-    re.compile(r"<p[^>]*>\s*CONFIDENTIAL\b.*?</p>", re.IGNORECASE | re.DOTALL),
-    re.compile(r"<p[^>]*>\s*©\s*\d{4}.*?</p>", re.IGNORECASE | re.DOTALL),
-    re.compile(r"<p[^>]*>\s*Page\s+\d+\s+of\s+\d+\s*</p>", re.IGNORECASE | re.DOTALL),
+    re.compile(r"<p[^>]*>(?:\s|<[^>]+>)*CONFIDENTIAL\b.*?</p>", re.IGNORECASE | re.DOTALL),
+    re.compile(r"<p[^>]*>(?:\s|<[^>]+>)*©\s*\d{4}.*?</p>", re.IGNORECASE | re.DOTALL),
+    re.compile(r"<p[^>]*>(?:\s|<[^>]+>)*Page\s+\d+\s+of\s+\d+(?:\s|<[^>]+>)*</p>", re.IGNORECASE | re.DOTALL),
 ]
+
+
+def strip_leading_doc_header(html: str, title: str | None = None) -> str:
+    """Strip the repeated top cover header (title line, metadata · line, © copyright line) from lesson HTML."""
+    if not html:
+        return ""
+    norm_title = re.sub(r"\s+", " ", (title or "").replace("—", "-").replace("–", "-")).strip().lower()
+    blocks = re.split(r"(?=<(?:p|h[1-4]|table|ul|ol|blockquote)\b)", html.strip(), flags=re.IGNORECASE)
+    idx = 0
+    while idx < len(blocks) and idx < 4:
+        block = blocks[idx].strip()
+        if not block:
+            idx += 1
+            continue
+        # Only inspect leading paragraph/heading blocks
+        if not re.match(r"^<(?:p|h[1-3])\b", block, flags=re.IGNORECASE):
+            break
+        plain = re.sub(r"<[^>]+>", " ", block)
+        plain = re.sub(r"\s+", " ", plain.replace("\u00a0", " ")).strip()
+        norm_plain = plain.replace("—", "-").replace("–", "-").lower()
+
+        is_title_dup = bool(norm_title) and norm_plain == norm_title
+        is_meta_line = ("·" in plain and ("day " in norm_plain or "class " in norm_plain or "hours" in norm_plain or "minutes" in norm_plain))
+        is_copyright = plain.startswith("©") or "all rights reserved" in norm_plain
+        if is_title_dup or is_meta_line or is_copyright:
+            idx += 1
+            continue
+        break
+    return "\n".join(b.strip() for b in blocks[idx:] if b.strip()).strip()
 
 
 def _filter_style_declaration(raw_style: str) -> str:

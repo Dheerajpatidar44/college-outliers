@@ -7,7 +7,7 @@ from docx import Document as DocxDocument
 from pypdf import PdfReader
 
 from app.services.docx_html_converter import convert_docx_to_styled_html
-from app.services.html_sanitizer import sanitize_lesson_html
+from app.services.html_sanitizer import sanitize_lesson_html, strip_leading_doc_header
 
 _NOISE_PATTERNS = [
     re.compile(r"^CONFIDENTIAL\b", re.IGNORECASE),
@@ -235,12 +235,12 @@ def parse_handout_to_html(file_path: Path, fallback_title: str) -> tuple[str, li
 
     if ext == ".docx":
         title, raw_html = convert_docx_to_styled_html(file_path, fallback_title=fallback_title)
-        sanitized_html = sanitize_lesson_html(raw_html)
+        sanitized_html = strip_leading_doc_header(sanitize_lesson_html(raw_html), title=title)
         return title, [], sanitized_html
 
     # Fallback for PDF handouts
     title, sections = parse_handout_document(file_path, fallback_title=fallback_title)
-    html_content = sections_to_html(sections)
+    html_content = strip_leading_doc_header(sections_to_html(sections), title=title)
     return title, sections, html_content
 
 

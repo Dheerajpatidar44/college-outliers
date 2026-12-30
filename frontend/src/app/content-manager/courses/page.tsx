@@ -67,6 +67,7 @@ export default function ContentManagerCoursesPage() {
           level: payload.level,
           description: payload.description,
           status: payload.status,
+          total_days: payload.total_days,
         });
       } else {
         await api.createCourse(payload);

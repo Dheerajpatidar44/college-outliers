@@ -1,7 +1,7 @@
 import re
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.exceptions import ConflictError, NotFoundError
@@ -69,12 +69,48 @@ def list_courses_with_counts(
     status: str | None = None,
     query: str | None = None,
 ) -> list[CourseSummaryOut]:
+    # Single SQL round-trip using scalar subqueries (never loads lesson content_html!)
+    days_sub = (
+        select(func.count(CourseDay.id))
+        .where(CourseDay.course_id == Course.id)
+        .correlate(Course)
+        .scalar_subquery()
+    )
+    pub_days_sub = (
+        select(func.count(CourseDay.id))
+        .where(CourseDay.course_id == Course.id, CourseDay.status == "published")
+        .correlate(Course)
+        .scalar_subquery()
+    )
+    lessons_sub = (
+        select(func.count(Lesson.id))
+        .join(CourseDay, CourseDay.id == Lesson.course_day_id)
+        .where(CourseDay.course_id == Course.id)
+        .correlate(Course)
+        .scalar_subquery()
+    )
+    quizzes_sub = (
+        select(func.count(Quiz.id))
+        .join(CourseDay, CourseDay.id == Quiz.course_day_id)
+        .where(CourseDay.course_id == Course.id)
+        .correlate(Course)
+        .scalar_subquery()
+    )
+    materials_sub = (
+        select(func.count(CourseMaterial.id))
+        .where(CourseMaterial.course_id == Course.id)
+        .correlate(Course)
+        .scalar_subquery()
+    )
+
     stmt = (
-        select(Course)
-        .options(
-            selectinload(Course.days).selectinload(CourseDay.lessons),
-            selectinload(Course.days).selectinload(CourseDay.quizzes),
-            selectinload(Course.materials),
+        select(
+            Course,
+            days_sub.label("days_count"),
+            pub_days_sub.label("published_days_count"),
+            lessons_sub.label("lessons_count"),
+            quizzes_sub.label("quizzes_count"),
+            materials_sub.label("materials_count"),
         )
         .order_by(Course.created_at.desc())
     )
@@ -86,32 +122,27 @@ def list_courses_with_counts(
         like = f"%{query.strip()}%"
         stmt = stmt.where(Course.title.ilike(like) | Course.description.ilike(like))
 
-    courses = list(db.scalars(stmt).all())
-    summaries: list[CourseSummaryOut] = []
-    for course in courses:
-        lessons_count = sum(len(day.lessons) for day in course.days)
-        quizzes_count = sum(len(day.quizzes) for day in course.days)
-        published_days = sum(1 for day in course.days if day.status == "published")
-        summaries.append(
-            CourseSummaryOut(
-                id=course.id,
-                slug=course.slug,
-                title=course.title,
-                category=course.category,
-                level=course.level,
-                description=course.description,
-                status=course.status,  # type: ignore[arg-type]
-                total_days=course.total_days,
-                days_count=len(course.days),
-                published_days_count=published_days,
-                lessons_count=lessons_count,
-                quizzes_count=quizzes_count,
-                materials_count=len(course.materials),
-                created_at=course.created_at,
-                updated_at=course.updated_at,
-            )
+    rows = db.execute(stmt).all()
+    return [
+        CourseSummaryOut(
+            id=course.id,
+            slug=course.slug,
+            title=course.title,
+            category=course.category,
+            level=course.level,
+            description=course.description,
+            status=course.status,  # type: ignore[arg-type]
+            total_days=course.total_days,
+            days_count=int(days_count or 0),
+            published_days_count=int(pub_days_count or 0),
+            lessons_count=int(lessons_count or 0),
+            quizzes_count=int(quizzes_count or 0),
+            materials_count=int(materials_count or 0),
+            created_at=course.created_at,
+            updated_at=course.updated_at,
         )
-    return summaries
+        for course, days_count, pub_days_count, lessons_count, quizzes_count, materials_count in rows
+    ]
 
 
 def create_course(db: Session, payload: CourseCreate) -> Course:
@@ -142,13 +173,45 @@ def create_course(db: Session, payload: CourseCreate) -> Course:
 
 
 def update_course(db: Session, course_id: UUID, payload: CourseUpdate) -> Course:
-    course = get_course_or_404(db, course_id)
+    course = get_course_or_404(db, course_id, load_tree=True)
     data = payload.model_dump(exclude_unset=True)
+    new_total_days = data.pop("total_days", None)
+
     for key, value in data.items():
         if isinstance(value, str):
             value = value.strip()
         setattr(course, key, value)
+
+    if new_total_days is not None:
+        current_max = max((d.day_number for d in course.days), default=0)
+        if new_total_days > current_max:
+            for day_num in range(current_max + 1, new_total_days + 1):
+                db.add(
+                    CourseDay(
+                        course_id=course.id,
+                        day_number=day_num,
+                        title=f"Day {day_num}",
+                        status="draft",
+                    )
+                )
+        elif new_total_days < current_max:
+            trailing = [d for d in course.days if d.day_number > new_total_days]
+            non_empty = [
+                d.day_number
+                for d in trailing
+                if d.lessons or d.quizzes or d.materials
+            ]
+            if non_empty:
+                days_str = ", ".join(str(n) for n in sorted(non_empty))
+                raise ConflictError(
+                    f"Cannot reduce total days to {new_total_days}: Day(s) {days_str} still have content. Delete those days first."
+                )
+            for empty_day in trailing:
+                db.delete(empty_day)
+        course.total_days = new_total_days
+
     db.commit()
+    db.expire_all()
     return get_course_or_404(db, course.id, load_tree=True)
 
 
