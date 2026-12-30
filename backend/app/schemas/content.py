@@ -22,13 +22,13 @@ class LessonOut(BaseModel):
 
 class LessonCreate(BaseModel):
     title: str = Field(min_length=1, max_length=240)
-    points: int = Field(default=20, ge=0, le=500)
+    points: int = Field(default=20, ge=0, le=10000)
     content_html: str = ""
 
 
 class LessonUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=240)
-    points: int | None = Field(default=None, ge=0, le=500)
+    points: int | None = Field(default=None, ge=0, le=10000)
     sections_json: list[dict[str, Any]] | None = None
     content_html: str | None = None
 

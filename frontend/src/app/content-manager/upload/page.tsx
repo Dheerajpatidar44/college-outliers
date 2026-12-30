@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { api, getDownloadUrl } from "@/lib/api";
 import { useUiFeedback } from "@/components/providers/ui-feedback-provider";
+import { CardGridSkeleton } from "@/components/ui/skeletons";
 import type {
   BulkUploadResponse,
   CourseMaterial,
@@ -123,9 +124,7 @@ export default function UploadMaterialPage() {
       )}
 
       {loading ? (
-        <div className="rounded-lg border border-[#E2E8F0] bg-white p-10 text-center text-[13px] text-[#64748B]">
-          Loading courses...
-        </div>
+        <CardGridSkeleton count={2} cols={2} />
       ) : courses.length === 0 ? (
         <div className="rounded-lg border border-dashed border-[#CBD5E1] bg-white p-10 text-center dark:border-slate-700 dark:bg-[#111827]">
           <p className="font-headline text-[16px] font-bold text-[#05192D] dark:text-white">

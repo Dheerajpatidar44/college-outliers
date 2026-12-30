@@ -15,6 +15,7 @@ import type { PMOverviewDto } from "@/types/auth";
 import { FADE_UP_VARIANTS } from "@/lib/motion";
 import { useUiFeedback } from "@/components/providers/ui-feedback-provider";
 import { UserAvatar } from "@/components/layout/user-avatar";
+import { ListRowsSkeleton, Shimmer } from "@/components/ui/skeletons";
 
 export default function ProgramManagerOverviewPage() {
   const { toast } = useUiFeedback();
@@ -140,7 +141,7 @@ export default function ProgramManagerOverviewPage() {
                   <Icon className={`h-4 w-4 ${kpi.iconClass}`} />
                 </div>
                 <p className="mt-2.5 font-headline text-[26px] font-bold leading-none tabular-nums text-[#05192D] dark:text-white">
-                  {kpi.value}
+                  {loading ? <Shimmer className="h-7 w-12" /> : kpi.value}
                 </p>
                 <p className="mt-2 text-[12px] text-[#5B6B7F] dark:text-slate-400">
                   {kpi.sub}
@@ -168,9 +169,7 @@ export default function ProgramManagerOverviewPage() {
           </div>
 
           {loading ? (
-            <p className="px-5 py-8 text-center text-[13px] text-[#64748B]">
-              Loading...
-            </p>
+            <ListRowsSkeleton rows={3} avatar />
           ) : pendingPreview.length === 0 ? (
             <p className="px-5 py-8 text-center text-[13px] text-[#64748B]">
               No pending student requests right now.
@@ -224,9 +223,7 @@ export default function ProgramManagerOverviewPage() {
           </div>
 
           {loading ? (
-            <p className="px-5 py-8 text-center text-[13px] text-[#64748B]">
-              Loading...
-            </p>
+            <ListRowsSkeleton rows={3} />
           ) : courses.length === 0 ? (
             <p className="px-5 py-8 text-center text-[13px] text-[#64748B]">
               No courses found in database yet.

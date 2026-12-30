@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import type { CourseSummaryDto } from "@/types/course";
+import { ListRowsSkeleton, Shimmer } from "@/components/ui/skeletons";
 
 export default function ContentManagerOverviewPage() {
   const [courses, setCourses] = useState<CourseSummaryDto[]>([]);
@@ -96,7 +97,7 @@ export default function ContentManagerOverviewPage() {
             <BookOpen className="h-4 w-4 text-[#059669] dark:text-[#03EF62]" />
           </div>
           <p className="mt-2.5 font-headline text-[26px] font-bold leading-none tabular-nums">
-            {loading ? "—" : courses.length}
+            {loading ? <Shimmer className="h-7 w-12" /> : courses.length}
           </p>
           <p className="mt-2 text-[12px] text-[#5B6B7F] dark:text-slate-400">
             {publishedCount} published
@@ -111,7 +112,7 @@ export default function ContentManagerOverviewPage() {
             <Layers className="h-4 w-4 text-[#05192D] dark:text-slate-300" />
           </div>
           <p className="mt-2.5 font-headline text-[26px] font-bold leading-none tabular-nums">
-            {loading ? "—" : totalDays}
+            {loading ? <Shimmer className="h-7 w-12" /> : totalDays}
           </p>
           <p className="mt-2 text-[12px] text-[#5B6B7F] dark:text-slate-400">
             Across all courses
@@ -126,7 +127,7 @@ export default function ContentManagerOverviewPage() {
             <FileText className="h-4 w-4 text-[#059669] dark:text-[#03EF62]" />
           </div>
           <p className="mt-2.5 font-headline text-[26px] font-bold leading-none tabular-nums">
-            {loading ? "—" : totalLessons}
+            {loading ? <Shimmer className="h-7 w-12" /> : totalLessons}
           </p>
           <p className="mt-2 text-[12px] text-[#5B6B7F] dark:text-slate-400">
             {totalMaterials} uploaded files
@@ -141,7 +142,7 @@ export default function ContentManagerOverviewPage() {
             <HelpCircle className="h-4 w-4 text-[#584BC6] dark:text-indigo-400" />
           </div>
           <p className="mt-2.5 font-headline text-[26px] font-bold leading-none tabular-nums">
-            {loading ? "—" : totalQuizzes}
+            {loading ? <Shimmer className="h-7 w-12" /> : totalQuizzes}
           </p>
           <p className="mt-2 text-[12px] text-[#5B6B7F] dark:text-slate-400">
             Auto-extracted MCQs
@@ -165,9 +166,7 @@ export default function ContentManagerOverviewPage() {
           </div>
 
           {loading ? (
-            <p className="px-5 py-8 text-center text-[13px] text-[#64748B]">
-              Loading courses...
-            </p>
+            <ListRowsSkeleton rows={3} />
           ) : courses.length === 0 ? (
             <div className="px-5 py-10 text-center">
               <p className="font-headline text-[15px] font-bold text-[#05192D] dark:text-white">

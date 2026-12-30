@@ -14,27 +14,34 @@ import { useApp } from "@/components/providers/app-provider";
 import { api } from "@/lib/api";
 import type { LeaderboardRowDto, StudentActivityDto } from "@/types/auth";
 import type { StudentCourseCardDto } from "@/types/course";
-import { getInitials } from "@/data/activity";
+import { UserAvatar } from "@/components/layout/user-avatar";
+import { DashboardSkeleton } from "@/components/ui/skeletons";
 
 export default function DashboardPage() {
   const { user } = useApp();
   const [publishedCourses, setPublishedCourses] = useState<StudentCourseCardDto[]>([]);
   const [activity, setActivity] = useState<StudentActivityDto | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardRowDto[]>([]);
+  const [loading, setLoading] = useState(true);
   const firstName = user.name.split(" ")[0] || "Learner";
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
     Promise.all([
       api.listStudentCourses().catch(() => [] as StudentCourseCardDto[]),
       api.getStudentActivity().catch(() => null),
       api.getStudentLeaderboard("weekly").catch(() => [] as LeaderboardRowDto[]),
-    ]).then(([courses, act, board]) => {
-      if (!active) return;
-      setPublishedCourses(courses);
-      setActivity(act);
-      setLeaderboard(board);
-    });
+    ])
+      .then(([courses, act, board]) => {
+        if (!active) return;
+        setPublishedCourses(courses);
+        setActivity(act);
+        setLeaderboard(board);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
     };
@@ -72,7 +79,11 @@ export default function DashboardPage() {
         </Link>
       </div>
 
-      {/* KPI Cards */}
+      {loading ? (
+        <DashboardSkeleton />
+      ) : (
+        <>
+          {/* KPI Cards */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <div className="rounded-lg border border-[#E2E8F0] bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
           <div className="flex items-center justify-between">
@@ -294,9 +305,11 @@ export default function DashboardPage() {
                     <span className="w-4 text-center text-[12px] font-bold text-[#64748B] tabular-nums dark:text-slate-400">
                       {student.rank}
                     </span>
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#05192D] text-[11px] font-bold text-[#03EF62]">
-                      {getInitials(student.full_name)}
-                    </span>
+                    <UserAvatar
+                      name={student.full_name}
+                      avatarUrl={student.avatar_url}
+                      size="sm"
+                    />
                     <div className="min-w-0">
                       <p className="truncate text-[13.5px] font-semibold text-[#05192D] dark:text-white">
                         {student.full_name} {student.is_current_user && "(You)"}
@@ -315,6 +328,8 @@ export default function DashboardPage() {
           </div>
         </section>
       </div>
+        </>
+      )}
     </div>
   );
 }

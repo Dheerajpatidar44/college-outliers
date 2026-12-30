@@ -49,10 +49,6 @@ function getEntryId(entry: ViewerItem): string {
   return entry.kind === "practice" ? entry.id : entry.data.id;
 }
 
-function getEntryTitle(entry: ViewerItem): string {
-  return entry.kind === "practice" ? entry.title : entry.data.title;
-}
-
 function getDayEntries(day: StudentDayDto): ViewerItem[] {
   const entries: ViewerItem[] = [
     ...day.lessons.map((l) => ({ kind: "lesson" as const, data: l })),
@@ -766,7 +762,7 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
       </AnimatePresence>
 
       {/* Main 2-Column Content */}
-      <main className="mx-auto flex min-h-0 w-full max-w-[1360px] flex-1 gap-5 overflow-hidden px-4 py-5 sm:px-6">
+      <main className="mx-auto flex min-h-0 w-full max-w-[1360px] flex-1 gap-5 overflow-hidden px-4 py-3.5 sm:px-6">
         {panelOpen && (
           <aside className="hidden w-[290px] shrink-0 flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-[#111827] lg:flex">
             <div className="flex items-center justify-between border-b border-[#EDF2F7] px-4 py-3 dark:border-slate-800">
@@ -874,9 +870,14 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
                           : "border-b border-[#EDF2F7] pb-5 dark:border-slate-800"
                       }
                     >
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#64748B]">
-                        Day {current.day.day_number} · Lesson Notes
-                      </p>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#64748B]">
+                          Day {current.day.day_number} · Lesson Notes
+                        </p>
+                        <span className="rounded-full bg-[#E3F9F1] px-2.5 py-0.5 text-[11.5px] font-bold text-[#053B2C] dark:bg-emerald-500/15 dark:text-[#03EF62] tabular-nums">
+                          +{current.item.data.points} pts
+                        </span>
+                      </div>
                       {!duplicateHeading && (
                         <h1 className="mt-1.5 font-headline text-[26px] font-bold leading-tight tracking-[-0.02em] text-[#05192D] dark:text-white sm:text-[28px]">
                           {current.item.data.title}
@@ -1077,33 +1078,6 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
           </div>
         </section>
       </main>
-
-      {/* Bottom Thin Progress Bar */}
-      <footer className="flex h-9 shrink-0 items-center justify-center border-t border-[#E2E8F0] bg-white px-4 dark:border-slate-800 dark:bg-[#111827]">
-        <div className="flex w-full max-w-xs items-center gap-2">
-          {flatItems.map((entry) => {
-            const entryId = getEntryId(entry.item);
-            const done =
-              entry.item.kind !== "practice" && completedIds.includes(entryId);
-            const active = entryId === currentEntryId;
-            return (
-              <button
-                key={entryId}
-                type="button"
-                onClick={() => jumpToId(entryId)}
-                aria-label={getEntryTitle(entry.item)}
-                className={`h-1.5 flex-1 rounded-full transition-colors cursor-pointer ${
-                  done
-                    ? "bg-[#03EF62]"
-                    : active
-                      ? "bg-[#2563EB] dark:bg-[#60A5FA]"
-                      : "bg-[#E2E8F0] dark:bg-slate-700"
-                }`}
-              />
-            );
-          })}
-        </div>
-      </footer>
     </div>
   );
 }

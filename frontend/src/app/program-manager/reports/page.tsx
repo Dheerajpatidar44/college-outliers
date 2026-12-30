@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { PMOverviewDto } from "@/types/auth";
 import { useUiFeedback } from "@/components/providers/ui-feedback-provider";
+import { CardGridSkeleton } from "@/components/ui/skeletons";
 
 export default function ProgramReportsPage() {
   const { toast } = useUiFeedback();
@@ -52,9 +53,7 @@ export default function ProgramReportsPage() {
       </div>
 
       {loading ? (
-        <div className="rounded-xl border border-[#E2E8F0] bg-white p-10 text-center text-[13.5px] text-[#64748B] dark:border-slate-800 dark:bg-[#111827]">
-          Loading live reports...
-        </div>
+        <CardGridSkeleton count={2} cols={2} />
       ) : courses.length === 0 ? (
         <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-white p-10 text-center text-[13.5px] text-[#64748B] dark:border-slate-700 dark:bg-[#111827]">
           No courses available yet. Once courses are added, live reports will

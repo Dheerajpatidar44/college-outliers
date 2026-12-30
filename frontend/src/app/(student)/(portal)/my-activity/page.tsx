@@ -3,35 +3,57 @@
 import React, { useEffect, useState } from "react";
 import { CheckCircle2, Flame, HelpCircle, Trophy } from "lucide-react";
 import { api } from "@/lib/api";
-import type { StudentActivityDto } from "@/types/auth";
+import type { ActivityRange, StudentActivityDto } from "@/types/auth";
 import { useApp } from "@/components/providers/app-provider";
+import { ActivitySkeleton } from "@/components/ui/skeletons";
+import { ConsistencyChart } from "@/components/activity/consistency-chart";
 
 const FILTERS = ["All", "Lessons", "Quizzes"] as const;
 type ActivityFilter = (typeof FILTERS)[number];
 
 export default function MyActivityPage() {
   const { user } = useApp();
+  const [range, setRange] = useState<ActivityRange>("weekly");
   const [activity, setActivity] = useState<StudentActivityDto | null>(null);
   const [activeFilter, setActiveFilter] = useState<ActivityFilter>("All");
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [fetchingRange, setFetchingRange] = useState(false);
 
   useEffect(() => {
     let active = true;
+    if (activity) {
+      setFetchingRange(true);
+    } else {
+      setInitialLoading(true);
+    }
     api
-      .getStudentActivity()
+      .getStudentActivity(range)
       .then((res) => {
         if (active) setActivity(res);
       })
       .catch(() => {
-        if (active) setActivity(null);
+        if (active && !activity) setActivity(null);
+      })
+      .finally(() => {
+        if (active) {
+          setInitialLoading(false);
+          setFetchingRange(false);
+        }
       });
     return () => {
       active = false;
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [range]);
 
   const weekly = activity?.weekly_points ?? [];
-  const maxDayPoints = Math.max(...weekly.map((d) => d.points), 20);
   const items = activity?.items ?? [];
+  const periodPoints = activity?.period_points ?? weekly.reduce((sum, d) => sum + d.points, 0);
+  const activeDays = activity?.active_days ?? weekly.filter((d) => d.points > 0).length;
+  const totalDays = activity?.total_days ?? (range === "monthly" ? 30 : range === "90d" ? 84 : 7);
+  const bestLabel = activity?.best_label ?? "—";
+  const bestPoints = activity?.best_points ?? 0;
+  const avgPoints = activity?.avg_points ?? 0;
 
   const filteredActivity = items.filter((item) => {
     if (activeFilter === "Lessons") return item.type === "lesson";
@@ -53,7 +75,11 @@ export default function MyActivityPage() {
         </p>
       </div>
 
-      {/* Summary Strip */}
+      {initialLoading ? (
+        <ActivitySkeleton />
+      ) : (
+        <>
+          {/* Summary Strip */}
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-lg border border-[#E2E8F0] bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
           <div className="flex items-center justify-between">
@@ -104,54 +130,19 @@ export default function MyActivityPage() {
         </div>
       </div>
 
-      {/* Weekly Consistency Bars */}
-      <section className="rounded-lg border border-[#E2E8F0] bg-white p-5 dark:border-slate-800 dark:bg-[#111827] sm:p-6">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="font-headline text-[15px] font-bold text-[#05192D] dark:text-white">
-              Weekly Consistency
-            </h2>
-            <p className="text-[12.5px] text-[#64748B] dark:text-slate-400">
-              Points earned each day over the last 7 days
-            </p>
-          </div>
-          <span className="rounded-full bg-[#E3F9F1] px-2.5 py-0.5 text-[11px] font-semibold text-[#053B2C] tabular-nums dark:bg-emerald-500/15 dark:text-[#03EF62]">
-            {activity?.total_points ?? user.points} pts total
-          </span>
-        </div>
-
-        <div className="mt-6 grid h-36 grid-cols-7 items-end gap-2.5 sm:gap-4">
-          {weekly.map((entry, idx) => {
-            const heightPct =
-              entry.points > 0
-                ? Math.max(18, Math.round((entry.points / maxDayPoints) * 100))
-                : 8;
-            return (
-              <div
-                key={`${entry.day}-${idx}`}
-                className="flex h-full flex-col items-center justify-end gap-2"
-              >
-                <span className="text-[11px] font-semibold text-[#64748B] tabular-nums dark:text-slate-400">
-                  {entry.points > 0 ? `+${entry.points}` : "—"}
-                </span>
-                <div className="flex w-full flex-1 items-end justify-center">
-                  <div
-                    className={`w-full max-w-[40px] rounded-t-[6px] transition-all ${
-                      entry.points > 0
-                        ? "bg-[#05192D] dark:bg-[#03EF62]"
-                        : "bg-[#E2E8F0] dark:bg-slate-800"
-                    }`}
-                    style={{ height: `${heightPct}%` }}
-                  />
-                </div>
-                <span className="text-[12px] font-semibold text-[#475569] dark:text-slate-300">
-                  {entry.day}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      {/* Interactive Consistency Chart (Recharts) */}
+      <ConsistencyChart
+        data={weekly}
+        range={range}
+        onRangeChange={setRange}
+        fetching={fetchingRange}
+        periodPoints={periodPoints}
+        activeDays={activeDays}
+        totalDays={totalDays}
+        bestLabel={bestLabel}
+        bestPoints={bestPoints}
+        avgPoints={avgPoints}
+      />
 
       {/* Activity History */}
       <section className="space-y-3">
@@ -233,6 +224,8 @@ export default function MyActivityPage() {
           )}
         </div>
       </section>
+        </>
+      )}
     </div>
   );
 }

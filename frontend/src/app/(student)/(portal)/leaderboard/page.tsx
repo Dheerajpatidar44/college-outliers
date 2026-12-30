@@ -4,7 +4,8 @@ import React, { useEffect, useState } from "react";
 import { Crown, Flame, Trophy } from "lucide-react";
 import { api } from "@/lib/api";
 import type { LeaderboardRowDto } from "@/types/auth";
-import { getInitials } from "@/data/activity";
+import { UserAvatar } from "@/components/layout/user-avatar";
+import { LeaderboardSkeleton } from "@/components/ui/skeletons";
 
 export default function LeaderboardPage() {
   const [period, setPeriod] = useState<"weekly" | "allTime">("weekly");
@@ -74,9 +75,7 @@ export default function LeaderboardPage() {
       </div>
 
       {loading ? (
-        <div className="rounded-lg border border-[#E2E8F0] bg-white p-10 text-center text-[13px] text-[#64748B] dark:border-slate-800 dark:bg-[#111827]">
-          Loading rankings...
-        </div>
+        <LeaderboardSkeleton />
       ) : entries.length === 0 ? (
         <div className="rounded-lg border border-[#E2E8F0] bg-white p-10 text-center text-[13px] text-[#64748B] dark:border-slate-800 dark:bg-[#111827]">
           No rankings yet. Complete a lesson or quiz to claim #1!
@@ -108,14 +107,17 @@ export default function LeaderboardPage() {
                   </span>
                 </div>
 
-                <div
-                  className={`mx-auto mt-3 flex h-12 w-12 items-center justify-center rounded-md text-[14px] font-bold ${
-                    idx === 0
-                      ? "bg-[#03EF62] text-[#05192D]"
-                      : "bg-[#EDF0F7] text-[#05192D] dark:bg-slate-800 dark:text-white"
-                  }`}
-                >
-                  {getInitials(student.full_name)}
+                <div className="mt-3 flex justify-center">
+                  <UserAvatar
+                    name={student.full_name}
+                    avatarUrl={student.avatar_url}
+                    size="lg"
+                    className={
+                      idx === 0
+                        ? "ring-2 ring-[#03EF62] ring-offset-2 ring-offset-[#05192D]"
+                        : "ring-1 ring-[#E2E8F0] dark:ring-slate-700"
+                    }
+                  />
                 </div>
 
                 <h2
@@ -167,9 +169,11 @@ export default function LeaderboardPage() {
                     <span className="w-6 text-center text-[13px] font-bold text-[#64748B] tabular-nums dark:text-slate-400">
                       {entry.rank}
                     </span>
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#05192D] text-[12px] font-bold text-[#03EF62]">
-                      {getInitials(entry.full_name)}
-                    </span>
+                    <UserAvatar
+                      name={entry.full_name}
+                      avatarUrl={entry.avatar_url}
+                      size="md"
+                    />
                     <div className="min-w-0">
                       <p className="truncate text-[14px] font-semibold text-[#05192D] dark:text-white">
                         {entry.full_name} {entry.is_current_user && "(You)"}

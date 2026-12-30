@@ -18,6 +18,7 @@ import {
 } from "@/components/content-manager/course-modal";
 import { useUiFeedback } from "@/components/providers/ui-feedback-provider";
 import { Input } from "@/components/ui/input";
+import { TableRowsSkeleton } from "@/components/ui/skeletons";
 
 type StatusFilter = "all" | CourseStatus;
 
@@ -189,8 +190,12 @@ export default function ContentManagerCoursesPage() {
 
       {/* Table */}
       {loading ? (
-        <div className="rounded-lg border border-[#E2E8F0] bg-white p-10 text-center text-[13px] text-[#64748B] dark:border-slate-800 dark:bg-[#111827]">
-          Loading courses from backend...
+        <div className="overflow-x-auto rounded-lg border border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-[#111827]">
+          <table className="w-full border-collapse">
+            <tbody className="divide-y divide-[#EDF2F7] dark:divide-slate-800">
+              <TableRowsSkeleton rows={4} cols={5} />
+            </tbody>
+          </table>
         </div>
       ) : courses.length === 0 ? (
         <div className="rounded-lg border border-dashed border-[#CBD5E1] bg-white p-10 text-center dark:border-slate-700 dark:bg-[#111827]">

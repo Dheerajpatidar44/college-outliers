@@ -7,6 +7,7 @@ import { FADE_UP_VARIANTS } from "@/lib/motion";
 import { ArrowRight, CalendarDays, Lightbulb, Play, Layers, Dumbbell } from "lucide-react";
 import { api } from "@/lib/api";
 import type { StudentCourseCardDto } from "@/types/course";
+import { CardGridSkeleton } from "@/components/ui/skeletons";
 
 function LevelBars() {
   return (
@@ -166,14 +167,7 @@ export default function CoursesPage() {
       )}
 
       {loading ? (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {[1, 2].map((i) => (
-            <div
-              key={i}
-              className="h-52 animate-pulse rounded-lg border border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-[#111827]"
-            />
-          ))}
-        </div>
+        <CardGridSkeleton count={3} cols={3} />
       ) : filteredCourses.length === 0 ? (
         <div className="rounded-lg border border-dashed border-[#CBD5E1] bg-white p-10 text-center dark:border-slate-700 dark:bg-[#111827]">
           <p className="font-headline text-[16px] font-bold text-[#05192D] dark:text-white">

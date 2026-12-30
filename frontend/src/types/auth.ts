@@ -143,11 +143,28 @@ export interface ActivityItemDto {
   created_at: string;
 }
 
+export type ActivityRange = "weekly" | "monthly" | "90d" | "all";
+
+export interface ActivityPointDto {
+  day: string;
+  date_label?: string;
+  points: number;
+  lessons?: number;
+  quizzes?: number;
+}
+
 export interface StudentActivityDto {
+  range?: ActivityRange;
   total_points: number;
+  period_points?: number;
+  active_days?: number;
+  total_days?: number;
+  best_label?: string;
+  best_points?: number;
+  avg_points?: number;
   streak: number;
   completed_count: number;
-  weekly_points: { day: string; points: number }[];
+  weekly_points: ActivityPointDto[];
   items: ActivityItemDto[];
 }
 

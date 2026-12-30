@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { PMCourseReportDto } from "@/types/auth";
 import { useUiFeedback } from "@/components/providers/ui-feedback-provider";
+import { TableRowsSkeleton } from "@/components/ui/skeletons";
 
 const FILTERS = ["all", "published", "draft"] as const;
 type ProgramFilter = (typeof FILTERS)[number];
@@ -92,14 +93,7 @@ export default function ProgramsPage() {
             </thead>
             <tbody className="divide-y divide-[#EDF2F7] dark:divide-slate-800">
               {loading ? (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="px-5 py-12 text-center text-[13px] text-[#64748B]"
-                  >
-                    Loading programs...
-                  </td>
-                </tr>
+                <TableRowsSkeleton rows={4} cols={7} />
               ) : visibleCourses.length === 0 ? (
                 <tr>
                   <td

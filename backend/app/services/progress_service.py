@@ -85,7 +85,12 @@ def serialize_student_me(db: Session, user: User) -> StudentMeOut:
     )
 
 
-def get_student_activity(db: Session, user_id: UUID) -> StudentActivityOut:
+def get_student_activity(
+    db: Session,
+    user_id: UUID,
+    range_key: str = "weekly",
+) -> StudentActivityOut:
+    safe_range = range_key if range_key in ("weekly", "monthly", "90d", "all") else "weekly"
     lesson_rows = db.execute(
         select(StudentLessonProgress, Lesson, CourseDay, Course)
         .join(Lesson, Lesson.id == StudentLessonProgress.lesson_id)
@@ -107,13 +112,17 @@ def get_student_activity(db: Session, user_id: UUID) -> StudentActivityOut:
     items: list[ActivityItemOut] = []
     all_dates: list[datetime] = []
     daily_totals: dict = defaultdict(int)
+    daily_lessons: dict = defaultdict(int)
+    daily_quizzes: dict = defaultdict(int)
     total_points = 0
 
     for prog, lesson, day, course in lesson_rows:
         total_points += prog.points_awarded
         dt = ensure_aware(prog.completed_at)
+        d = dt.date()
         all_dates.append(dt)
-        daily_totals[dt.date()] += prog.points_awarded
+        daily_totals[d] += prog.points_awarded
+        daily_lessons[d] += 1
         items.append(
             ActivityItemOut(
                 id=f"lesson-{prog.id}",
@@ -129,8 +138,10 @@ def get_student_activity(db: Session, user_id: UUID) -> StudentActivityOut:
     for att, quiz, day, course in quiz_rows:
         total_points += att.points_awarded
         dt = ensure_aware(att.created_at)
+        d = dt.date()
         all_dates.append(dt)
-        daily_totals[dt.date()] += att.points_awarded
+        daily_totals[d] += att.points_awarded
+        daily_quizzes[d] += 1
         items.append(
             ActivityItemOut(
                 id=f"quiz-{att.id}",
@@ -146,18 +157,126 @@ def get_student_activity(db: Session, user_id: UUID) -> StudentActivityOut:
 
     items.sort(key=lambda x: x.created_at, reverse=True)
     today = utcnow().date()
-    weekly_points: list[DailyPointOut] = []
-    for offset in range(6, -1, -1):
-        d = today - timedelta(days=offset)
-        weekly_points.append(
-            DailyPointOut(day=d.strftime("%a"), points=daily_totals.get(d, 0))
-        )
+    buckets: list[DailyPointOut] = []
+    period_active_days = 0
+    total_span_days = 7
+
+    if safe_range == "weekly":
+        total_span_days = 7
+        for offset in range(6, -1, -1):
+            d = today - timedelta(days=offset)
+            pts = int(daily_totals.get(d, 0))
+            if pts > 0 or daily_lessons.get(d, 0) > 0 or daily_quizzes.get(d, 0) > 0:
+                period_active_days += 1
+            buckets.append(
+                DailyPointOut(
+                    day=d.strftime("%a"),
+                    date_label=d.strftime("%d %b %Y"),
+                    points=pts,
+                    lessons=int(daily_lessons.get(d, 0)),
+                    quizzes=int(daily_quizzes.get(d, 0)),
+                )
+            )
+    elif safe_range == "monthly":
+        total_span_days = 30
+        for offset in range(29, -1, -1):
+            d = today - timedelta(days=offset)
+            pts = int(daily_totals.get(d, 0))
+            if pts > 0 or daily_lessons.get(d, 0) > 0 or daily_quizzes.get(d, 0) > 0:
+                period_active_days += 1
+            buckets.append(
+                DailyPointOut(
+                    day=d.strftime("%d %b"),
+                    date_label=d.strftime("%a, %d %b %Y"),
+                    points=pts,
+                    lessons=int(daily_lessons.get(d, 0)),
+                    quizzes=int(daily_quizzes.get(d, 0)),
+                )
+            )
+    elif safe_range == "90d":
+        total_span_days = 84
+        # 12 rolling 7-day weeks ending today
+        for w in range(11, -1, -1):
+            end_d = today - timedelta(days=w * 7)
+            start_d = end_d - timedelta(days=6)
+            w_pts = w_lessons = w_quizzes = 0
+            cur = start_d
+            while cur <= end_d:
+                p = int(daily_totals.get(cur, 0))
+                l_cnt = int(daily_lessons.get(cur, 0))
+                q_cnt = int(daily_quizzes.get(cur, 0))
+                w_pts += p
+                w_lessons += l_cnt
+                w_quizzes += q_cnt
+                if p > 0 or l_cnt > 0 or q_cnt > 0:
+                    period_active_days += 1
+                cur += timedelta(days=1)
+            buckets.append(
+                DailyPointOut(
+                    day=start_d.strftime("%d %b"),
+                    date_label=f"{start_d.strftime('%d %b')} – {end_d.strftime('%d %b %Y')}",
+                    points=w_pts,
+                    lessons=w_lessons,
+                    quizzes=w_quizzes,
+                )
+            )
+    else:
+        # All time: monthly buckets (at least last 6 months for a balanced chart)
+        month_totals: dict[tuple[int, int], int] = defaultdict(int)
+        month_lessons: dict[tuple[int, int], int] = defaultdict(int)
+        month_quizzes: dict[tuple[int, int], int] = defaultdict(int)
+        for d, p in daily_totals.items():
+            key = (d.year, d.month)
+            month_totals[key] += int(p)
+            if p > 0:
+                period_active_days += 1
+        for d, c in daily_lessons.items():
+            month_lessons[(d.year, d.month)] += int(c)
+        for d, c in daily_quizzes.items():
+            month_quizzes[(d.year, d.month)] += int(c)
+
+        end_y, end_m = today.year, today.month
+        # Earliest month: min 5 months back
+        start_total = (end_y * 12 + (end_m - 1)) - 5
+        if all_dates:
+            earliest = min(d.date() for d in all_dates)
+            start_total = min(start_total, earliest.year * 12 + (earliest.month - 1))
+        end_total = end_y * 12 + (end_m - 1)
+        total_span_days = max(30, (end_total - start_total + 1) * 30)
+
+        for m_idx in range(start_total, end_total + 1):
+            y, m0 = divmod(m_idx, 12)
+            m = m0 + 1
+            sample_d = datetime(y, m, 1, tzinfo=timezone.utc).date()
+            key = (y, m)
+            buckets.append(
+                DailyPointOut(
+                    day=sample_d.strftime("%b '%y"),
+                    date_label=sample_d.strftime("%B %Y"),
+                    points=month_totals.get(key, 0),
+                    lessons=month_lessons.get(key, 0),
+                    quizzes=month_quizzes.get(key, 0),
+                )
+            )
+
+    period_points = sum(b.points for b in buckets)
+    best_bucket = max(buckets, key=lambda b: b.points, default=None)
+    best_points = best_bucket.points if best_bucket and best_bucket.points > 0 else 0
+    best_label = best_bucket.day if best_bucket and best_bucket.points > 0 else "—"
+    avg_points = round(period_points / len(buckets)) if buckets else 0
 
     return StudentActivityOut(
+        range=safe_range,  # type: ignore[arg-type]
         total_points=total_points,
+        period_points=period_points,
+        active_days=period_active_days,
+        total_days=total_span_days,
+        best_label=best_label,
+        best_points=best_points,
+        avg_points=avg_points,
         streak=compute_streak_from_dates(all_dates),
         completed_count=len(lesson_rows) + len({att.quiz_id for att, _, _, _ in quiz_rows}),
-        weekly_points=weekly_points,
+        weekly_points=buckets,
         items=items[:50],
     )
 

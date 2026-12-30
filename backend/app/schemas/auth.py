@@ -185,11 +185,21 @@ class ActivityItemOut(BaseModel):
 
 class DailyPointOut(BaseModel):
     day: str
+    date_label: str = ""
     points: int
+    lessons: int = 0
+    quizzes: int = 0
 
 
 class StudentActivityOut(BaseModel):
+    range: Literal["weekly", "monthly", "90d", "all"] = "weekly"
     total_points: int
+    period_points: int = 0
+    active_days: int = 0
+    total_days: int = 7
+    best_label: str = ""
+    best_points: int = 0
+    avg_points: int = 0
     streak: int
     completed_count: int
     weekly_points: list[DailyPointOut]

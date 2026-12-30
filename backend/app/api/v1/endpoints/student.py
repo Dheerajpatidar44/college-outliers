@@ -144,10 +144,11 @@ def submit_quiz(
 
 @router.get("/activity", response_model=StudentActivityOut)
 def get_my_activity(
+    range: str = Query(default="weekly", pattern="^(weekly|monthly|90d|all)$"),
     student: User = Depends(require_approved_student),
     db: Session = Depends(get_db),
 ) -> StudentActivityOut:
-    return progress_service.get_student_activity(db, student.id)
+    return progress_service.get_student_activity(db, student.id, range_key=range)
 
 
 @router.get("/leaderboard", response_model=list[LeaderboardRowOut])

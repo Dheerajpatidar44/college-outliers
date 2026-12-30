@@ -359,7 +359,8 @@ export const api = {
       method: "POST",
     }),
 
-  getStudentActivity: () => request<StudentActivityDto>("/student/activity"),
+  getStudentActivity: (range: "weekly" | "monthly" | "90d" | "all" = "weekly") =>
+    request<StudentActivityDto>(`/student/activity?range=${range}`),
 
   getStudentLeaderboard: (period: "weekly" | "allTime") =>
     request<LeaderboardRowDto[]>(`/student/leaderboard?period=${period}`),

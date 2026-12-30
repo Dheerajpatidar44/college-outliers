@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { TableRowsSkeleton } from "@/components/ui/skeletons";
 import {
   Ban,
   BookOpen,
@@ -418,14 +419,7 @@ export default function ProgramManagerStudentsPage() {
             </thead>
             <tbody className="divide-y divide-[#EDF2F7] dark:divide-slate-800">
               {initialLoading ? (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="px-4 py-12 text-center text-[13.5px] text-[#64748B]"
-                  >
-                    Loading students...
-                  </td>
-                </tr>
+                <TableRowsSkeleton rows={6} cols={7} />
               ) : students.length === 0 ? (
                 <tr>
                   <td

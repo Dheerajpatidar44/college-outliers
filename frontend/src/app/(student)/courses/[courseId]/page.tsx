@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { useApp } from "@/components/providers/app-provider";
 import type { StudentCourseDetailDto } from "@/types/course";
 import { CourseViewer } from "@/components/courses/course-viewer";
+import { CourseViewerSkeleton } from "@/components/ui/skeletons";
 
 function CourseLoader() {
   const params = useParams<{ courseId: string }>();
@@ -59,11 +60,7 @@ function CourseLoader() {
   }, [slug, canLoadCourse]);
 
   if (authLoading || loading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-[#F5F7FA] text-[14px] font-semibold text-[#64748B] dark:bg-[#0B0F19]">
-        Loading course...
-      </div>
-    );
+    return <CourseViewerSkeleton />;
   }
 
   if (error || !course) {

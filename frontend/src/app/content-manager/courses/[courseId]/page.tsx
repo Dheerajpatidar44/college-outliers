@@ -28,6 +28,7 @@ import type {
 import { motion } from "motion/react";
 import { TAB_SPRING } from "@/lib/motion";
 import { useUiFeedback } from "@/components/providers/ui-feedback-provider";
+import { StudioSkeleton } from "@/components/ui/skeletons";
 import { InlineLessonEditor } from "@/components/content-manager/inline-lesson-editor";
 import {
   InlineQuizEditor,
@@ -263,9 +264,18 @@ export default function CourseDayStudioPage() {
         }
 
         if (activeLessonId) {
+          const safePoints = Math.min(
+            10000,
+            Math.max(
+              0,
+              Number.isFinite(Number(notesPoints))
+                ? Math.round(Number(notesPoints))
+                : 0
+            )
+          );
           const saved = await api.updateLesson(activeLessonId, {
             title: lessonTitle.trim() || cleanDayTitle,
-            points: Number(notesPoints) || 20,
+            points: safePoints,
             content_html: notesHtml || "<p></p>",
           });
           lastNotesSnapshotRef.current = snapshot;
@@ -690,11 +700,7 @@ export default function CourseDayStudioPage() {
   };
 
   if (loading && !course) {
-    return (
-      <div className="rounded-lg border border-[#E2E8F0] bg-white p-10 text-center text-[13px] text-[#64748B] dark:border-slate-800 dark:bg-[#111827]">
-        Loading Content Studio...
-      </div>
-    );
+    return <StudioSkeleton />;
   }
 
   if (!course) {
@@ -1045,6 +1051,15 @@ export default function CourseDayStudioPage() {
                           dayTitle.trim().toLowerCase()
                             ? "Main Notes"
                             : lesson.title}
+                          <span
+                            className={`ml-1.5 text-[11px] font-semibold tabular-nums ${
+                              active
+                                ? "text-[#03EF62] dark:text-[#05192D]/80"
+                                : "text-[#059669] dark:text-[#03EF62]"
+                            }`}
+                          >
+                            +{lesson.points} pts
+                          </span>
                         </button>
                         <button
                           type="button"
@@ -1068,11 +1083,51 @@ export default function CourseDayStudioPage() {
                 </div>
 
                 {activeLesson ? (
-                  <InlineLessonEditor
-                    key={activeLesson.id}
-                    initialHtml={notesHtml}
-                    onChange={setNotesHtml}
-                  />
+                  <>
+                    <div className="grid gap-3 rounded-xl border border-[#E2E8F0] bg-white p-4 sm:grid-cols-12 dark:border-slate-800 dark:bg-[#111827]">
+                      <div className="space-y-1 sm:col-span-9">
+                        <label className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
+                          Lesson Title
+                        </label>
+                        <input
+                          type="text"
+                          value={lessonTitle}
+                          onChange={(e) => setLessonTitle(e.target.value)}
+                          placeholder="e.g. Excel — Day 1: Excel Basics"
+                          className="h-9 w-full rounded-[6px] border border-[#CBD5E1] bg-white px-3 text-[13.5px] font-semibold text-[#05192D] outline-none transition focus:border-[#05192D] dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-[#03EF62]"
+                        />
+                      </div>
+                      <div className="space-y-1 sm:col-span-3">
+                        <label className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
+                          <span>Points</span>
+                          <span className="font-bold normal-case text-[#059669] dark:text-[#03EF62] tabular-nums">
+                            +{Number.isFinite(Number(notesPoints)) ? Math.max(0, Math.round(Number(notesPoints))) : 0} pts
+                          </span>
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={10000}
+                          step={10}
+                          value={notesPoints}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setNotesPoints(
+                              raw === ""
+                                ? 0
+                                : Math.min(10000, Math.max(0, Math.round(Number(raw) || 0)))
+                            );
+                          }}
+                          className="h-9 w-full rounded-[6px] border border-[#CBD5E1] bg-white px-3 text-[13.5px] font-semibold text-[#05192D] tabular-nums outline-none transition focus:border-[#05192D] dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-[#03EF62]"
+                        />
+                      </div>
+                    </div>
+                    <InlineLessonEditor
+                      key={activeLesson.id}
+                      initialHtml={notesHtml}
+                      onChange={setNotesHtml}
+                    />
+                  </>
                 ) : (
                   <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-white p-10 text-center dark:border-slate-700 dark:bg-[#111827]">
                     <FileText className="mx-auto h-9 w-9 text-[#94A3B8]" />
