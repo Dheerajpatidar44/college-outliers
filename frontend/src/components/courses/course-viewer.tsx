@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion } from "motion/react";
+import { BACKDROP_VARIANTS, MODAL_VARIANTS } from "@/lib/motion";
 import {
   ArrowLeft,
   ArrowRight,
@@ -488,7 +490,7 @@ function PracticeFilesView({
 }
 
 export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
-  const { user, completeCourseItem } = useApp();
+  const { user, celebrate, completeCourseItem } = useApp();
   const flatItems = useMemo<FlatEntry[]>(() => {
     const list: FlatEntry[] = [];
     for (const day of course.days) {
@@ -500,14 +502,76 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [panelOpen, setPanelOpen] = useState(true);
   const [outlineOpen, setOutlineOpen] = useState(false);
+  const [hasReachedBottom, setHasReachedBottom] = useState(false);
+  const [advancing, setAdvancing] = useState(false);
+  const contentScrollRef = useRef<HTMLDivElement>(null);
+  const advanceTimerRef = useRef<number | null>(null);
 
   const completedIds = user.completedIds;
   const current = flatItems[currentIndex];
+  const currentKind = current?.item.kind ?? "lesson";
+  const currentItemId = current ? getEntryId(current.item) : "";
+  const currentItemDone = currentItemId
+    ? completedIds.includes(currentItemId)
+    : false;
+
+  const scheduleAdvance = (delayMs: number) => {
+    if (currentIndex >= flatItems.length - 1) return;
+    setAdvancing(true);
+    if (advanceTimerRef.current) window.clearTimeout(advanceTimerRef.current);
+    advanceTimerRef.current = window.setTimeout(() => {
+      setAdvancing(false);
+      setCurrentIndex((prev) =>
+        prev < flatItems.length - 1 ? prev + 1 : prev
+      );
+    }, delayMs);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (advanceTimerRef.current) window.clearTimeout(advanceTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    setAdvancing(false);
+    const el = contentScrollRef.current;
+    if (el) {
+      el.scrollTo({ top: 0, behavior: "auto" });
+    }
+  }, [currentIndex]);
+
+  useEffect(() => {
+    if (currentKind !== "lesson" || currentItemDone) {
+      setHasReachedBottom(true);
+      return;
+    }
+    setHasReachedBottom(false);
+    const raf = window.requestAnimationFrame(() => {
+      const node = contentScrollRef.current;
+      if (node && node.scrollHeight <= node.clientHeight + 32) {
+        setHasReachedBottom(true);
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [currentIndex, currentKind, currentItemDone]);
+
+  const handleContentScroll = () => {
+    if (hasReachedBottom || currentKind !== "lesson") return;
+    const node = contentScrollRef.current;
+    if (!node) return;
+    if (node.scrollTop + node.clientHeight >= node.scrollHeight - 40) {
+      setHasReachedBottom(true);
+    }
+  };
+
   const hasPrev = currentIndex > 0;
   const hasNext = currentIndex < flatItems.length - 1;
   const completableItems = flatItems.filter((f) => f.item.kind !== "practice");
 
   const jumpToId = (id: string) => {
+    if (advanceTimerRef.current) window.clearTimeout(advanceTimerRef.current);
+    setAdvancing(false);
     const idx = flatItems.findIndex((entry) => getEntryId(entry.item) === id);
     if (idx !== -1) {
       setCurrentIndex(idx);
@@ -619,22 +683,40 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
         </div>
       </header>
 
-      {/* Outline Drawer */}
-      {outlineOpen && (
-        <div className="fixed inset-0 z-40 flex items-start justify-center bg-[#05192D]/35 pt-16 backdrop-blur-[1px]">
-          <div className="mx-4 flex max-h-[75vh] w-full max-w-md flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-xl dark:border-slate-700 dark:bg-[#111827]">
-            <div className="flex items-center justify-between border-b border-[#E2E8F0] px-5 py-3.5 dark:border-slate-800">
-              <h2 className="font-headline text-[15px] font-bold">
-                Course Outline
-              </h2>
-              <button
-                type="button"
-                onClick={() => setOutlineOpen(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-md text-[#64748B] hover:bg-[#F1F5F9] cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      {/* Animated Outline Drawer */}
+      <AnimatePresence>
+        {outlineOpen && (
+          <motion.div
+            key="outline-backdrop"
+            variants={BACKDROP_VARIANTS}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            onClick={() => setOutlineOpen(false)}
+            className="fixed inset-0 z-40 flex items-start justify-center bg-[#05192D]/35 pt-16 backdrop-blur-[2px]"
+          >
+            <motion.div
+              key="outline-card"
+              variants={MODAL_VARIANTS}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              onClick={(e) => e.stopPropagation()}
+              className="mx-4 flex max-h-[75vh] w-full max-w-md flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-xl dark:border-slate-700 dark:bg-[#111827]"
+            >
+              <div className="flex items-center justify-between border-b border-[#E2E8F0] px-5 py-3.5 dark:border-slate-800">
+                <h2 className="font-headline text-[15px] font-bold">
+                  Course Outline
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setOutlineOpen(false)}
+                  aria-label="Close outline"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-[#64748B] transition-all duration-200 hover:rotate-90 hover:bg-[#F1F5F9] hover:text-[#05192D] dark:hover:bg-slate-800 dark:hover:text-white cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             <div className="space-y-4 overflow-y-auto p-4">
               {course.days.map((day) => (
                 <div key={day.id} className="space-y-1">
@@ -678,9 +760,10 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
                 </div>
               ))}
             </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Main 2-Column Content */}
       <main className="mx-auto flex min-h-0 w-full max-w-[1360px] flex-1 gap-5 overflow-hidden px-4 py-5 sm:px-6">
@@ -768,7 +851,11 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
         )}
 
         <section className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          <div className="flex-1 overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white p-6 dark:border-slate-800 dark:bg-[#111827] sm:p-9">
+          <div
+            ref={contentScrollRef}
+            onScroll={handleContentScroll}
+            className="flex-1 overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white p-6 dark:border-slate-800 dark:bg-[#111827] sm:p-9"
+          >
             {current.item.kind === "lesson" ? (
               <article className="mx-auto max-w-3xl space-y-6 select-none">
                 {(() => {
@@ -897,9 +984,19 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
                 quiz={current.item.data}
                 dayNumber={current.day.day_number}
                 isCompleted={isCurrentCompleted}
-                onGraded={(pts) =>
-                  completeCourseItem(current.item.kind === "quiz" ? current.item.data.id : "", pts)
-                }
+                onGraded={(pts) => {
+                  const quizId =
+                    current.item.kind === "quiz" ? current.item.data.id : "";
+                  if (!isCurrentCompleted) {
+                    celebrate(pts, "Quiz Completed");
+                  }
+                  void completeCourseItem(quizId, pts, "quiz");
+                  // Stay on the quiz results so students can review right/wrong answers & explanations!
+                  contentScrollRef.current?.scrollTo({
+                    top: 0,
+                    behavior: "smooth",
+                  });
+                }}
                 onContinue={() =>
                   hasNext && setCurrentIndex((prev) => prev + 1)
                 }
@@ -937,24 +1034,36 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
               Days
             </button>
 
-            {current.item.kind === "lesson" && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (current.item.kind === "lesson") {
-                    completeCourseItem(
+            {current.item.kind === "lesson" &&
+              (isCurrentCompleted || hasReachedBottom ? (
+                <button
+                  type="button"
+                  disabled={advancing}
+                  onClick={() => {
+                    if (current.item.kind !== "lesson") return;
+                    if (isCurrentCompleted) {
+                      if (hasNext) setCurrentIndex((prev) => prev + 1);
+                      return;
+                    }
+                    // Fire 0ms instant party-popper confetti + sound + points popup, then advance after 2s!
+                    celebrate(current.item.data.points, "Lesson Completed");
+                    void completeCourseItem(
                       current.item.data.id,
-                      current.item.data.points
+                      current.item.data.points,
+                      "lesson"
                     );
-                  }
-                  if (hasNext) setCurrentIndex((prev) => prev + 1);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#03EF62] px-5 py-2 text-[13px] font-bold text-[#05192D] transition hover:bg-[#02D958] cursor-pointer"
-              >
-                {isCurrentCompleted ? "Next" : "Got It!"}
-                {hasNext && <ArrowRight className="h-4 w-4" />}
-              </button>
-            )}
+                    if (hasNext) scheduleAdvance(2000);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#03EF62] px-5 py-2 text-[13px] font-bold text-[#05192D] transition hover:bg-[#02D958] disabled:opacity-70 cursor-pointer"
+                >
+                  {advancing
+                    ? "Great job!"
+                    : isCurrentCompleted
+                      ? "Next"
+                      : "Got It!"}
+                  {hasNext && !advancing && <ArrowRight className="h-4 w-4" />}
+                </button>
+              ) : null)}
             {current.item.kind === "practice" && hasNext && (
               <button
                 type="button"

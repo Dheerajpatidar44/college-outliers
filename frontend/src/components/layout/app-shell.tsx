@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Activity,
@@ -13,13 +13,12 @@ import {
   Flame,
   User,
   LogOut,
-  ChevronDown,
-  Briefcase,
-  FileEdit,
 } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 import { BrandLogo } from "./brand-logo";
+import { UserAvatar } from "./user-avatar";
+import { OnboardingGateModal } from "@/components/auth/onboarding-gate-modal";
 import { useApp } from "@/components/providers/app-provider";
-import { getInitials } from "@/data/activity";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -39,9 +38,21 @@ const PAGE_TITLES: Record<string, string> = {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { user, toggleDarkMode } = useApp();
+  const router = useRouter();
+  const { user, authLoading, toggleDarkMode, logoutStudent } = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  const isAuth = user.isAuthenticated;
+  const isProfileDone = user.profileCompleted;
+  const approvalStatus = user.approvalStatus;
+
+  useEffect(() => {
+    if (authLoading) return;
+    if (!isAuth) {
+      router.replace("/login");
+    }
+  }, [authLoading, isAuth, router]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -53,6 +64,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  if (authLoading || !isAuth) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F5F7FA] text-[14px] font-semibold text-[#64748B] dark:bg-[#0B0F19]">
+        Loading workspace...
+      </div>
+    );
+  }
+
+  const isLocked = !isProfileDone || approvalStatus !== "approved";
+
+  const handleLogout = async () => {
+    setMenuOpen(false);
+    await logoutStudent();
+    router.replace("/login");
+  };
+
   const isActive = (href: string) =>
     href === "/dashboard" ? pathname === href : pathname.startsWith(href);
 
@@ -63,7 +90,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     )?.[1] ??
     "Workspace";
 
-  const initials = getInitials(user.name);
+  const firstName = user.name.trim().split(/\s+/)[0] || "Student";
 
   return (
     <div className="min-h-screen bg-[#F5F7FA] text-[#05192D] font-body dark:bg-[#0B0F19] dark:text-slate-100">
@@ -107,36 +134,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="font-headline text-[15px] font-bold tracking-[-0.015em] text-[#05192D] dark:text-white">
                 {currentTitle}
               </span>
-              <span className="h-3.5 w-px bg-[#CBD5E1] dark:bg-slate-700" />
-              <span className="rounded-full bg-[#E3F9F1] px-2.5 py-0.5 text-[11px] font-semibold text-[#053B2C] dark:bg-emerald-500/15 dark:text-[#03EF62]">
-                Data Analytics
-              </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-2.5">
-            {/* Streak Pill */}
-            <Link
-              href="/my-activity"
-              className="inline-flex items-center gap-1 rounded-full bg-[#FFF3E4] px-2.5 py-1 text-[12px] font-bold text-[#9A3412] transition hover:opacity-90 dark:bg-amber-500/15 dark:text-amber-300 tabular-nums"
-              title="Current streak"
-            >
+            {/* Streak Pill (display only) */}
+            <div className="inline-flex items-center gap-1 rounded-full bg-[#FFF3E4] px-2.5 py-1 text-[12px] font-bold text-[#9A3412] dark:bg-amber-500/15 dark:text-amber-300 tabular-nums">
               <Flame className="h-3.5 w-3.5 fill-current" />
               <span>{user.streak}d</span>
-            </Link>
+            </div>
 
-            {/* Points Pill */}
-            <Link
-              href="/leaderboard"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#EDF0F7] px-3 py-1 text-[12px] font-bold text-[#05192D] transition hover:bg-[#E2E8F0] dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700 tabular-nums"
-              title="Total points"
-            >
+            {/* Points Pill (display only) */}
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EDF0F7] px-3 py-1 text-[12px] font-bold text-[#05192D] dark:bg-slate-800 dark:text-white tabular-nums">
               <Trophy className="h-3.5 w-3.5 text-[#059669] dark:text-[#03EF62]" />
               <span>{user.points}</span>
               <span className="hidden text-[11px] font-medium text-[#64748B] dark:text-slate-400 sm:inline">
                 pts
               </span>
-            </Link>
+            </div>
 
             {/* Theme Toggle */}
             <button
@@ -152,39 +167,56 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </button>
 
-            {/* Profile Dropdown */}
-            <div ref={menuRef} className="relative">
+            {/* Profile Avatar + First Name (hover dropdown, no background box) */}
+            <div
+              ref={menuRef}
+              className="relative"
+              onMouseEnter={() => setMenuOpen(true)}
+              onMouseLeave={() => setMenuOpen(false)}
+            >
               <button
                 type="button"
                 onClick={() => setMenuOpen((prev) => !prev)}
+                aria-label="Open profile menu"
                 aria-expanded={menuOpen}
                 aria-haspopup="menu"
-                className="flex items-center gap-2 rounded-[6px] border border-[#E2E8F0] bg-white py-1 pl-1.5 pr-2 transition hover:bg-[#F1F5F9] dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800 cursor-pointer"
+                className="flex items-center gap-2 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#03EF62] cursor-pointer"
               >
-                <span className="flex h-7 w-7 items-center justify-center rounded-[4px] bg-[#05192D] text-[11px] font-bold text-[#03EF62] dark:bg-[#03EF62] dark:text-[#05192D]">
-                  {initials}
+                <UserAvatar
+                  name={user.name}
+                  avatarUrl={user.avatarUrl}
+                  size="md"
+                />
+                <span className="hidden text-[13.5px] font-semibold text-[#05192D] dark:text-white sm:inline">
+                  {firstName}
                 </span>
-                <span className="hidden max-w-[110px] truncate text-[12.5px] font-semibold text-[#05192D] dark:text-white sm:inline">
-                  {user.name.split(" ")[0]}
-                </span>
-                <ChevronDown className="h-3.5 w-3.5 text-[#64748B]" />
               </button>
 
               {menuOpen && (
-                <div
-                  role="menu"
-                  className="absolute right-0 mt-2 w-60 overflow-hidden rounded-lg border border-[#E2E8F0] bg-white shadow-lg dark:border-slate-700 dark:bg-[#111827]"
-                >
-                  <div className="border-b border-[#EDF2F7] px-4 py-3 dark:border-slate-800">
-                    <p className="truncate font-headline text-[13.5px] font-bold text-[#05192D] dark:text-white">
-                      {user.name}
-                    </p>
-                    <p className="truncate text-[12px] text-[#64748B] dark:text-slate-400">
-                      {user.email}
-                    </p>
-                    <p className="mt-1 truncate text-[11px] font-medium text-[#475569] dark:text-slate-300">
-                      {user.college} · {user.city}
-                    </p>
+                <div className="absolute right-0 top-full w-60 pt-2">
+                  <div
+                    role="menu"
+                    className="overflow-hidden rounded-lg border border-[#E2E8F0] bg-white shadow-lg dark:border-slate-700 dark:bg-[#111827]"
+                  >
+                  <div className="flex items-center gap-3 border-b border-[#EDF2F7] px-4 py-3 dark:border-slate-800">
+                    <UserAvatar
+                      name={user.name}
+                      avatarUrl={user.avatarUrl}
+                      size="sm"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate font-headline text-[13.5px] font-bold text-[#05192D] dark:text-white">
+                        {user.name}
+                      </p>
+                      <p className="truncate text-[12px] text-[#64748B] dark:text-slate-400">
+                        {user.email}
+                      </p>
+                      {(user.college || user.city) && (
+                        <p className="mt-0.5 truncate text-[11px] font-medium text-[#475569] dark:text-slate-300">
+                          {[user.college, user.city].filter(Boolean).join(" · ")}
+                        </p>
+                      )}
+                    </div>
                   </div>
 
                   <div className="p-1.5">
@@ -196,55 +228,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <User className="h-4 w-4 text-[#64748B]" />
                       <span>My Profile</span>
                     </Link>
-                    <Link
-                      href="/my-activity"
-                      onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2.5 rounded-[6px] px-3 py-2 text-[13px] font-semibold text-[#334155] transition hover:bg-[#F1F5F9] hover:text-[#05192D] dark:text-slate-200 dark:hover:bg-slate-800"
-                    >
-                      <Activity className="h-4 w-4 text-[#64748B]" />
-                      <span>My Activity</span>
-                    </Link>
-                    <Link
-                      href="/leaderboard"
-                      onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2.5 rounded-[6px] px-3 py-2 text-[13px] font-semibold text-[#334155] transition hover:bg-[#F1F5F9] hover:text-[#05192D] dark:text-slate-200 dark:hover:bg-slate-800"
-                    >
-                      <Trophy className="h-4 w-4 text-[#64748B]" />
-                      <span>Leaderboard</span>
-                    </Link>
-                  </div>
-
-                  <div className="border-t border-[#EDF2F7] p-1.5 dark:border-slate-800">
-                    <p className="px-3 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#64748B] dark:text-slate-400">
-                      Switch Panel
-                    </p>
-                    <Link
-                      href="/program-manager"
-                      onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2.5 rounded-[6px] px-3 py-1.5 text-[12.5px] font-semibold text-[#334155] transition hover:bg-[#F1F5F9] hover:text-[#05192D] dark:text-slate-200 dark:hover:bg-slate-800"
-                    >
-                      <Briefcase className="h-3.5 w-3.5 text-[#64748B]" />
-                      <span>Program Manager</span>
-                    </Link>
-                    <Link
-                      href="/content-manager"
-                      onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2.5 rounded-[6px] px-3 py-1.5 text-[12.5px] font-semibold text-[#334155] transition hover:bg-[#F1F5F9] hover:text-[#05192D] dark:text-slate-200 dark:hover:bg-slate-800"
-                    >
-                      <FileEdit className="h-3.5 w-3.5 text-[#64748B]" />
-                      <span>Content Manager</span>
-                    </Link>
-                  </div>
-
-                  <div className="border-t border-[#EDF2F7] p-1.5 dark:border-slate-800">
-                    <Link
-                      href="/login"
-                      onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2.5 rounded-[6px] px-3 py-2 text-[13px] font-semibold text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10"
+                    <button
+                      type="button"
+                      onClick={() => void handleLogout()}
+                      className="flex w-full items-center gap-2.5 rounded-[6px] px-3 py-2 text-[13px] font-semibold text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10 cursor-pointer"
                     >
                       <LogOut className="h-4 w-4" />
                       <span>Log out</span>
-                    </Link>
+                    </button>
+                  </div>
                   </div>
                 </div>
               )}
@@ -253,9 +245,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-6 md:px-8 md:pb-12 md:pt-8">
-          {children}
+          {isLocked ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none select-none space-y-6 opacity-75 blur-[4px]"
+            >
+              <div className="space-y-2">
+                <div className="h-3 w-28 rounded bg-[#CBD5E1]/70" />
+                <div className="h-8 w-64 rounded bg-[#CBD5E1]/80" />
+                <div className="h-4 w-80 rounded bg-[#E2E8F0]" />
+              </div>
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                {[1, 2, 3, 4].map((i) => (
+                  <div
+                    key={i}
+                    className="h-28 rounded-lg border border-[#E2E8F0] bg-white p-5 dark:border-slate-800 dark:bg-[#111827]"
+                  >
+                    <div className="h-3 w-20 rounded bg-[#E2E8F0]" />
+                    <div className="mt-4 h-7 w-16 rounded bg-[#CBD5E1]" />
+                  </div>
+                ))}
+              </div>
+              <div className="grid gap-5 lg:grid-cols-12">
+                <div className="h-52 rounded-xl bg-[#05192D]/90 lg:col-span-7" />
+                <div className="h-52 rounded-lg border border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-[#111827] lg:col-span-5" />
+              </div>
+            </div>
+          ) : (
+            children
+          )}
         </main>
       </div>
+
+      <AnimatePresence>{isLocked && <OnboardingGateModal />}</AnimatePresence>
 
       {/* Mobile Bottom Navigation */}
       <nav className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-[#E2E8F0] bg-white/95 px-2 py-2 backdrop-blur-md dark:border-slate-800 dark:bg-[#111827]/95 md:hidden">

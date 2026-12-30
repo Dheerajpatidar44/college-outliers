@@ -56,9 +56,8 @@ export default function ContentManagerOverviewPage() {
               Manage Courses &amp; Day-wise Material
             </h1>
             <p className="text-[14px] leading-[1.6] text-[#CBD5E1]">
-              Create courses, bulk-upload Day 1–16 Handout &amp; Quiz PDFs or
-              Word docs, verify quiz answer keys, and publish directly to Neon
-              PostgreSQL.
+              Create courses, upload day-wise notes, quizzes, and practice
+              files, verify answer keys, and publish instantly for students.
             </p>
           </div>
 
@@ -83,8 +82,7 @@ export default function ContentManagerOverviewPage() {
 
       {error && (
         <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] font-medium text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
-          Could not reach backend API: {error}. Make sure FastAPI is running on
-          port 8000 and Neon `DATABASE_URL` is configured.
+          Failed to load courses: {error}
         </div>
       )}
 
@@ -176,7 +174,7 @@ export default function ContentManagerOverviewPage() {
                 No courses created yet
               </p>
               <p className="mt-1 text-[13px] text-[#64748B] dark:text-slate-400">
-                Create your first course and bulk-upload your Day 1–16 PDFs.
+                Create your first course and start uploading day-wise materials.
               </p>
               <Link
                 href="/content-manager/courses"
@@ -243,13 +241,6 @@ export default function ContentManagerOverviewPage() {
               className="flex items-center justify-between rounded-[6px] border border-[#E2E8F0] px-3.5 py-2.5 text-[13px] font-semibold text-[#05192D] transition hover:bg-[#F8FAFC] dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800"
             >
               <span>Bulk Upload Files</span>
-              <ArrowRight className="h-4 w-4 text-[#64748B]" />
-            </Link>
-            <Link
-              href="/courses"
-              className="flex items-center justify-between rounded-[6px] border border-[#E2E8F0] px-3.5 py-2.5 text-[13px] font-semibold text-[#05192D] transition hover:bg-[#F8FAFC] dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800"
-            >
-              <span>Preview Student Courses</span>
               <ArrowRight className="h-4 w-4 text-[#64748B]" />
             </Link>
           </div>

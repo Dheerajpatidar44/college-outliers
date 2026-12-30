@@ -11,6 +11,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { api, getDownloadUrl } from "@/lib/api";
+import { useUiFeedback } from "@/components/providers/ui-feedback-provider";
 import type {
   BulkUploadResponse,
   CourseMaterial,
@@ -24,6 +25,7 @@ function formatBytes(bytes: number): string {
 }
 
 export default function UploadMaterialPage() {
+  const { toast, confirm } = useUiFeedback();
   const [courses, setCourses] = useState<CourseSummaryDto[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState("");
   const [materials, setMaterials] = useState<CourseMaterial[]>([]);
@@ -85,9 +87,15 @@ export default function UploadMaterialPage() {
         true
       );
       setReport(res);
+      toast.success(
+        "Bulk Upload Complete",
+        `${res.succeeded} uploaded · ${res.skipped} skipped · ${res.failed} failed`
+      );
       await loadMaterials(selectedCourseId);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed");
+      const msg = err instanceof Error ? err.message : "Upload failed";
+      setError(msg);
+      toast.error("Upload failed", msg);
     } finally {
       setUploading(false);
     }
@@ -103,8 +111,8 @@ export default function UploadMaterialPage() {
           Bulk Upload Material
         </h1>
         <p className="mt-1 text-[14px] text-[#5B6B7F] dark:text-slate-400">
-          Upload Day-wise Handout PDFs, Warm-up Quiz PDFs, Word docs, or Excel
-          datasets straight to the FastAPI backend.
+          Upload day-wise handouts, quizzes, and downloadable practice files for
+          any course.
         </p>
       </div>
 
@@ -183,7 +191,7 @@ export default function UploadMaterialPage() {
                 ref={fileInputRef}
                 type="file"
                 multiple
-                accept=".pdf,.xlsx,.xls,.csv,.pptx,.docx"
+                accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.pptx,.ppt,.zip,.txt,.json,.sql,.py,.ipynb,.bas"
                 className="hidden"
                 onChange={(e) => {
                   void handleBulkFiles(e.target.files);
@@ -200,10 +208,11 @@ export default function UploadMaterialPage() {
               <p className="mt-3 font-headline text-[15px] font-bold text-[#05192D] dark:text-white">
                 {uploading
                   ? "Uploading & parsing files..."
-                  : "Drag & drop Day 1–16 files here"}
+                  : "Drag & drop course files here"}
               </p>
               <p className="mt-1 text-[12.5px] text-[#64748B] dark:text-slate-400">
-                Supports PDF, DOCX, XLSX, CSV, PPTX (max 25 MB each).
+                Supports PDF, DOCX, XLSX, CSV, PPTX, ZIP, TXT, SQL, Python, BAS
+                (max 25 MB each).
               </p>
             </div>
 
@@ -292,8 +301,26 @@ export default function UploadMaterialPage() {
                         <button
                           type="button"
                           onClick={async () => {
-                            await api.deleteMaterial(file.id);
-                            await loadMaterials(selectedCourseId);
+                            const ok = await confirm({
+                              title: "Delete File?",
+                              message: `Remove "${file.original_filename}" permanently?`,
+                              confirmText: "Delete File",
+                              tone: "danger",
+                            });
+                            if (!ok.confirmed) return;
+                            try {
+                              await api.deleteMaterial(file.id);
+                              toast.warning(
+                                "File Deleted",
+                                file.original_filename
+                              );
+                              await loadMaterials(selectedCourseId);
+                            } catch (err) {
+                              toast.error(
+                                "Delete failed",
+                                err instanceof Error ? err.message : undefined
+                              );
+                            }
                           }}
                           className="rounded p-1.5 text-[#94A3B8] hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
                           title="Delete"

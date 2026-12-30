@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { X } from "lucide-react";
+import { BACKDROP_VARIANTS, MODAL_VARIANTS } from "@/lib/motion";
 import type { CourseStatus, CourseSummaryDto } from "@/types/course";
 import { Input } from "@/components/ui/input";
 
@@ -30,10 +32,10 @@ export function CourseModal({
   onSubmit,
 }: CourseModalProps) {
   const [title, setTitle] = useState("");
-  const [category, setCategory] = useState("Excel");
+  const [category, setCategory] = useState("");
   const [level, setLevel] = useState("Basic");
   const [status, setStatus] = useState<CourseStatus>("draft");
-  const [totalDays, setTotalDays] = useState(16);
+  const [totalDays, setTotalDays] = useState(1);
   const [description, setDescription] = useState("");
 
   useEffect(() => {
@@ -47,22 +49,20 @@ export function CourseModal({
       setDescription(editingCourse.description);
     } else {
       setTitle("");
-      setCategory("Excel");
+      setCategory("");
       setLevel("Basic");
       setStatus("draft");
-      setTotalDays(16);
+      setTotalDays(1);
       setDescription("");
     }
   }, [open, editingCourse]);
 
-  if (!open) return null;
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !description.trim()) return;
+    if (!title.trim() || !category.trim() || !description.trim()) return;
     await onSubmit({
       title: title.trim(),
-      category: category.trim() || "Excel",
+      category: category.trim(),
       level: level.trim() || "Basic",
       description: description.trim(),
       status,
@@ -71,8 +71,26 @@ export function CourseModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#05192D]/45 p-4 backdrop-blur-[1px]">
-      <div className="w-full max-w-lg overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-xl dark:border-slate-700 dark:bg-[#111827]">
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          key="course-modal-backdrop"
+          variants={BACKDROP_VARIANTS}
+          initial="hidden"
+          animate="visible"
+          exit="exit"
+          onClick={onClose}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#05192D]/45 p-4 backdrop-blur-[2px]"
+        >
+          <motion.div
+            key="course-modal-card"
+            variants={MODAL_VARIANTS}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-xl dark:border-slate-700 dark:bg-[#111827]"
+          >
         <div className="flex items-center justify-between border-b border-[#EDF2F7] px-6 py-4 dark:border-slate-800">
           <div>
             <h2 className="font-headline text-[17px] font-bold text-[#05192D] dark:text-white">
@@ -88,7 +106,7 @@ export function CourseModal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="flex h-8 w-8 items-center justify-center rounded-md text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#05192D] dark:hover:bg-slate-800 dark:hover:text-white cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-[#64748B] transition-all duration-200 hover:rotate-90 hover:bg-[#F1F5F9] hover:text-[#05192D] dark:hover:bg-slate-800 dark:hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -110,19 +128,14 @@ export function CourseModal({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="space-y-1.5">
               <label className="text-[12px] font-semibold text-[#05192D] dark:text-slate-200">
-                Category
+                Category / Tag
               </label>
-              <select
+              <Input
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="h-10 w-full rounded-[6px] border border-[#CBD5E1] bg-white px-3 text-[13px] font-medium text-[#05192D] outline-none focus:border-[#05192D] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-              >
-                <option value="Excel">Excel</option>
-                <option value="Sheets">Sheets</option>
-                <option value="SQL">SQL</option>
-                <option value="Python">Python</option>
-                <option value="Power BI">Power BI</option>
-              </select>
+                placeholder="e.g. Excel, Data"
+                required
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -208,7 +221,9 @@ export function CourseModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

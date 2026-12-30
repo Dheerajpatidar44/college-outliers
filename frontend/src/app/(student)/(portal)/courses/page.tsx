@@ -2,7 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Lightbulb, Play, Layers, Dumbbell } from "lucide-react";
+import { motion } from "motion/react";
+import { FADE_UP_VARIANTS } from "@/lib/motion";
+import { ArrowRight, CalendarDays, Lightbulb, Play, Layers, Dumbbell } from "lucide-react";
 import { api } from "@/lib/api";
 import type { StudentCourseCardDto } from "@/types/course";
 
@@ -183,42 +185,54 @@ export default function CoursesPage() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {filteredCourses.map((course) => (
-            <article
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {filteredCourses.map((course, idx) => (
+            <motion.article
               key={course.id}
-              className="flex flex-col justify-between rounded-lg border border-[#E2E8F0] bg-white transition-all hover:border-[#CBD5E1] hover:shadow-sm dark:border-slate-800 dark:bg-[var(--card)]"
+              custom={idx}
+              variants={FADE_UP_VARIANTS}
+              initial="hidden"
+              animate="visible"
+              className="group flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white transition-all duration-200 hover:-translate-y-1 hover:border-[#05192D]/35 hover:shadow-[0_14px_32px_rgba(5,25,45,0.09)] dark:border-slate-800 dark:bg-[var(--card)] dark:hover:border-[#03EF62]/50"
             >
-              <div className="p-5 pb-5">
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#64748B] dark:text-slate-400">
-                  Course
-                </p>
+              <div className="p-6">
+                <div className="flex items-start justify-between gap-3">
+                  <h2 className="font-headline text-[22px] font-bold leading-snug tracking-[-0.02em] text-[#05192D] transition-colors group-hover:text-[#0A2F54] dark:text-white dark:group-hover:text-[#03EF62]">
+                    {course.title}
+                  </h2>
+                  <span className="mt-0.5 shrink-0 rounded-full bg-[#E3F9F1] px-2.5 py-0.5 text-[11px] font-bold text-[#053B2C] dark:bg-emerald-500/15 dark:text-[#03EF62]">
+                    {course.category}
+                  </span>
+                </div>
 
-                <h2 className="mt-1.5 font-headline text-[16px] font-bold leading-snug tracking-[-0.015em] text-[#05192D] dark:text-white">
-                  {course.title}
-                </h2>
-
-                <div className="mt-2.5 flex items-center gap-2">
+                <div className="mt-3 flex items-center gap-2">
                   <LevelBars />
-                  <span className="text-[13px] font-medium text-[#475569] dark:text-slate-300">
+                  <span className="text-[13px] font-semibold text-[#334155] dark:text-slate-300">
                     {course.level}
                   </span>
                 </div>
 
-                <p className="mt-3 text-[13.5px] leading-[1.6] text-[#5B6B7F] dark:text-slate-400">
+                <p className="mt-3.5 text-[14px] leading-[1.6] text-[#475569] line-clamp-3 dark:text-slate-400">
                   {course.description}
                 </p>
               </div>
 
-              <div className="flex items-center justify-end border-t border-[#EDF2F7] px-5 py-3.5 dark:border-slate-800">
+              <div className="flex items-center justify-between gap-3 border-t border-[#EDF2F7] px-6 py-4 dark:border-slate-800">
+                <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#334155] tabular-nums dark:text-slate-300">
+                  <CalendarDays className="h-4 w-4 text-[#059669] dark:text-[#03EF62]" />
+                  {course.published_days_count}{" "}
+                  {course.published_days_count === 1 ? "Day" : "Days"}
+                </span>
+
                 <Link
                   href={`/courses/${course.slug}`}
-                  className="rounded-[4px] border border-[#05192D]/35 bg-transparent px-4 py-1.5 text-[13px] font-bold text-[#05192D] transition-colors hover:border-[#05192D] hover:bg-[#05192D] hover:text-white dark:border-slate-600 dark:text-white dark:hover:border-white dark:hover:bg-white dark:hover:text-[#05192D]"
+                  className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#05192D] px-4 py-2 text-[13px] font-bold text-white transition-all duration-200 hover:bg-[#03EF62] hover:text-[#05192D] dark:bg-[#03EF62] dark:text-[#05192D] dark:hover:bg-[#02D958]"
                 >
-                  Start
+                  <span>Start</span>
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </Link>
               </div>
-            </article>
+            </motion.article>
           ))}
         </div>
       )}

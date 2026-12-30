@@ -1,20 +1,39 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { CheckCircle2, Flame, HelpCircle, Trophy } from "lucide-react";
+import { api } from "@/lib/api";
+import type { StudentActivityDto } from "@/types/auth";
 import { useApp } from "@/components/providers/app-provider";
-import { RECENT_ACTIVITY, WEEKLY_POINTS } from "@/data/activity";
 
 const FILTERS = ["All", "Lessons", "Quizzes"] as const;
 type ActivityFilter = (typeof FILTERS)[number];
 
 export default function MyActivityPage() {
   const { user } = useApp();
+  const [activity, setActivity] = useState<StudentActivityDto | null>(null);
   const [activeFilter, setActiveFilter] = useState<ActivityFilter>("All");
 
-  const maxDayPoints = Math.max(...WEEKLY_POINTS.map((d) => d.points), 20);
+  useEffect(() => {
+    let active = true;
+    api
+      .getStudentActivity()
+      .then((res) => {
+        if (active) setActivity(res);
+      })
+      .catch(() => {
+        if (active) setActivity(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const filteredActivity = RECENT_ACTIVITY.filter((item) => {
+  const weekly = activity?.weekly_points ?? [];
+  const maxDayPoints = Math.max(...weekly.map((d) => d.points), 20);
+  const items = activity?.items ?? [];
+
+  const filteredActivity = items.filter((item) => {
     if (activeFilter === "Lessons") return item.type === "lesson";
     if (activeFilter === "Quizzes") return item.type === "quiz";
     return true;
@@ -22,7 +41,6 @@ export default function MyActivityPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div>
         <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#64748B] dark:text-slate-400">
           Progress Tracker
@@ -45,7 +63,7 @@ export default function MyActivityPage() {
             <Trophy className="h-4 w-4 text-[#059669] dark:text-[#03EF62]" />
           </div>
           <p className="mt-2 font-headline text-[26px] font-bold leading-none text-[#05192D] tabular-nums dark:text-white">
-            {user.points}
+            {activity?.total_points ?? user.points}
           </p>
           <p className="mt-1.5 text-[12px] text-[#5B6B7F] dark:text-slate-400">
             Points earned across courses
@@ -60,13 +78,13 @@ export default function MyActivityPage() {
             <Flame className="h-4 w-4 fill-[#EA580C] text-[#EA580C] dark:fill-amber-400 dark:text-amber-400" />
           </div>
           <p className="mt-2 font-headline text-[26px] font-bold leading-none text-[#05192D] tabular-nums dark:text-white">
-            {user.streak}{" "}
+            {activity?.streak ?? user.streak}{" "}
             <span className="text-[14px] font-semibold text-[#64748B] dark:text-slate-400">
               days
             </span>
           </p>
           <p className="mt-1.5 text-[12px] text-[#059669] dark:text-[#03EF62]">
-            5 active days this week
+            {weekly.filter((d) => d.points > 0).length} active days this week
           </p>
         </div>
 
@@ -78,7 +96,7 @@ export default function MyActivityPage() {
             <CheckCircle2 className="h-4 w-4 text-[#05192D] dark:text-slate-300" />
           </div>
           <p className="mt-2 font-headline text-[26px] font-bold leading-none text-[#05192D] tabular-nums dark:text-white">
-            {user.completedIds.length}
+            {activity?.completed_count ?? user.completedIds.length}
           </p>
           <p className="mt-1.5 text-[12px] text-[#5B6B7F] dark:text-slate-400">
             Completed lessons &amp; quizzes
@@ -98,19 +116,19 @@ export default function MyActivityPage() {
             </p>
           </div>
           <span className="rounded-full bg-[#E3F9F1] px-2.5 py-0.5 text-[11px] font-semibold text-[#053B2C] tabular-nums dark:bg-emerald-500/15 dark:text-[#03EF62]">
-            {user.points} pts total
+            {activity?.total_points ?? user.points} pts total
           </span>
         </div>
 
         <div className="mt-6 grid h-36 grid-cols-7 items-end gap-2.5 sm:gap-4">
-          {WEEKLY_POINTS.map((entry) => {
+          {weekly.map((entry, idx) => {
             const heightPct =
               entry.points > 0
                 ? Math.max(18, Math.round((entry.points / maxDayPoints) * 100))
                 : 8;
             return (
               <div
-                key={entry.day}
+                key={`${entry.day}-${idx}`}
                 className="flex h-full flex-col items-center justify-end gap-2"
               >
                 <span className="text-[11px] font-semibold text-[#64748B] tabular-nums dark:text-slate-400">
@@ -164,45 +182,55 @@ export default function MyActivityPage() {
         </div>
 
         <div className="divide-y divide-[#EDF2F7] overflow-hidden rounded-lg border border-[#E2E8F0] bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-[#111827]">
-          {filteredActivity.map((item) => (
-            <div
-              key={item.id}
-              className="flex items-center justify-between gap-4 px-5 py-4"
-            >
-              <div className="flex min-w-0 items-center gap-3.5">
-                <span
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${
-                    item.type === "quiz"
-                      ? "bg-[#F3EEFF] text-[#584BC6] dark:bg-indigo-500/15 dark:text-indigo-300"
-                      : "bg-[#E3F9F1] text-[#059669] dark:bg-emerald-500/15 dark:text-[#03EF62]"
-                  }`}
-                >
-                  {item.type === "quiz" ? (
-                    <HelpCircle className="h-4 w-4" />
-                  ) : (
-                    <CheckCircle2 className="h-4 w-4" />
-                  )}
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-[14px] font-semibold text-[#05192D] dark:text-white">
-                    {item.title}
-                  </p>
-                  <p className="truncate text-[12px] text-[#64748B] dark:text-slate-400">
-                    {item.course} · {item.chapter} · {item.timeAgo}
-                  </p>
+          {filteredActivity.length === 0 ? (
+            <p className="px-5 py-10 text-center text-[13px] text-[#64748B]">
+              No activity recorded yet. Complete a lesson or quiz to see it here!
+            </p>
+          ) : (
+            filteredActivity.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-center justify-between gap-4 px-5 py-4"
+              >
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${
+                      item.type === "quiz"
+                        ? "bg-[#F3EEFF] text-[#584BC6] dark:bg-indigo-500/15 dark:text-indigo-300"
+                        : "bg-[#E3F9F1] text-[#059669] dark:bg-emerald-500/15 dark:text-[#03EF62]"
+                    }`}
+                  >
+                    {item.type === "quiz" ? (
+                      <HelpCircle className="h-4 w-4" />
+                    ) : (
+                      <CheckCircle2 className="h-4 w-4" />
+                    )}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-[14px] font-semibold text-[#05192D] dark:text-white">
+                      {item.title}
+                    </p>
+                    <p className="truncate text-[12px] text-[#64748B] dark:text-slate-400">
+                      {item.course_title} · {item.chapter_label} ·{" "}
+                      {new Date(item.created_at).toLocaleDateString()}
+                      {item.score_percent !== null
+                        ? ` · Score ${item.score_percent}%`
+                        : ""}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-3">
+                  <span className="hidden rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-[11px] font-semibold capitalize text-[#475569] dark:bg-slate-800 dark:text-slate-300 sm:inline-block">
+                    {item.type}
+                  </span>
+                  <span className="text-[13px] font-bold text-[#059669] tabular-nums dark:text-[#03EF62]">
+                    +{item.points} pts
+                  </span>
                 </div>
               </div>
-
-              <div className="flex shrink-0 items-center gap-3">
-                <span className="hidden rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-[11px] font-semibold capitalize text-[#475569] dark:bg-slate-800 dark:text-slate-300 sm:inline-block">
-                  {item.type}
-                </span>
-                <span className="text-[13px] font-bold text-[#059669] tabular-nums dark:text-[#03EF62]">
-                  +{item.points} pts
-                </span>
-              </div>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       </section>
     </div>

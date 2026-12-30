@@ -1,4 +1,17 @@
 import type {
+  LeaderboardRowDto,
+  LessonCompleteResponse,
+  PMOverviewDto,
+  PMStudentListResponse,
+  PMStudentRowDto,
+  SendOtpResponse,
+  StaffMeDto,
+  StaffRole,
+  StudentActivityDto,
+  StudentMeDto,
+  VerifyOtpResponse,
+} from "@/types/auth";
+import type {
   BulkUploadResponse,
   CourseDayDetailDto,
   CourseDetailDto,
@@ -37,33 +50,83 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    cache: "no-store",
-  });
+// Lightweight in-memory GET cache (30s TTL) + in-flight request deduplication.
+// Automatically cleared on every mutation (POST/PATCH/PUT/DELETE) so data stays fresh.
+const GET_CACHE_TTL_MS = 30_000;
+const NO_CACHE_PATHS = new Set(["/auth/student/me", "/auth/staff/me"]);
+const _getCache = new Map<string, { data: unknown; expiresAt: number }>();
+const _inFlightGets = new Map<string, Promise<unknown>>();
 
-  if (!response.ok) {
-    let message = `Request failed (${response.status})`;
-    let code = "REQUEST_FAILED";
-    try {
-      const body = (await response.json()) as {
-        error?: { code?: string; message?: string };
-        detail?: string;
-      };
-      if (body.error?.message) {
-        message = body.error.message;
-        code = body.error.code ?? code;
-      } else if (typeof body.detail === "string") {
-        message = body.detail;
-      }
-    } catch {
-      // Keep default error message
+export function invalidateApiCache() {
+  _getCache.clear();
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const method = (init?.method ?? "GET").toUpperCase();
+  const isGet = method === "GET";
+  const cacheable = isGet && !NO_CACHE_PATHS.has(path);
+
+  if (cacheable) {
+    const hit = _getCache.get(path);
+    if (hit && hit.expiresAt > Date.now()) {
+      return hit.data as T;
     }
-    throw new ApiError(message, response.status, code);
   }
 
-  return (await response.json()) as T;
+  if (isGet) {
+    const existing = _inFlightGets.get(path);
+    if (existing) {
+      return existing as Promise<T>;
+    }
+  }
+
+  const exec = (async () => {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      credentials: "include",
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      let message = `Request failed (${response.status})`;
+      let code = "REQUEST_FAILED";
+      try {
+        const body = (await response.json()) as {
+          error?: { code?: string; message?: string };
+          detail?: string;
+        };
+        if (body.error?.message) {
+          message = body.error.message;
+          code = body.error.code ?? code;
+        } else if (typeof body.detail === "string") {
+          message = body.detail;
+        }
+      } catch {
+        // Keep default error message
+      }
+      throw new ApiError(message, response.status, code);
+    }
+
+    const data = (await response.json()) as T;
+    if (cacheable) {
+      _getCache.set(path, { data, expiresAt: Date.now() + GET_CACHE_TTL_MS });
+    } else if (!isGet) {
+      // Any mutation clears cached GETs immediately so UI never shows stale records
+      _getCache.clear();
+    }
+    return data;
+  })();
+
+  if (isGet) {
+    _inFlightGets.set(path, exec);
+    try {
+      return await exec;
+    } finally {
+      _inFlightGets.delete(path);
+    }
+  }
+
+  return exec;
 }
 
 export const api = {
@@ -289,5 +352,138 @@ export const api = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ answers }),
+    }),
+
+  completeStudentLesson: (lessonId: string) =>
+    request<LessonCompleteResponse>(`/student/lessons/${lessonId}/complete`, {
+      method: "POST",
+    }),
+
+  getStudentActivity: () => request<StudentActivityDto>("/student/activity"),
+
+  getStudentLeaderboard: (period: "weekly" | "allTime") =>
+    request<LeaderboardRowDto[]>(`/student/leaderboard?period=${period}`),
+
+  // Student Auth (Google + WhatsApp OTP)
+  studentGoogleLogin: (credential: string) =>
+    request<StudentMeDto>("/auth/student/google", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ credential }),
+    }),
+
+  getStudentMe: () => request<StudentMeDto>("/auth/student/me"),
+
+  sendWhatsAppOtp: (whatsapp_number: string) =>
+    request<SendOtpResponse>("/auth/student/whatsapp/send-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ whatsapp_number }),
+    }),
+
+  verifyWhatsAppOtp: (whatsapp_number: string, otp_code: string) =>
+    request<VerifyOtpResponse>("/auth/student/whatsapp/verify-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ whatsapp_number, otp_code }),
+    }),
+
+  completeStudentProfile: (payload: {
+    full_name: string;
+    occupation?: string;
+    college?: string;
+    city?: string;
+    whatsapp_opt_in: boolean;
+  }) =>
+    request<StudentMeDto>("/auth/student/complete-profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  updateStudentProfile: (payload: {
+    full_name?: string;
+    occupation?: string;
+    college?: string;
+    city?: string;
+    whatsapp_opt_in?: boolean;
+  }) =>
+    request<StudentMeDto>("/auth/student/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  studentLogout: () =>
+    request<{ message: string }>("/auth/student/logout", { method: "POST" }),
+
+  // Staff Auth (Separate Content Manager & Program Manager Login)
+  staffLogin: (payload: {
+    email: string;
+    password: string;
+    expected_role?: StaffRole;
+  }) =>
+    request<StaffMeDto>("/auth/staff/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  staffDevLogin: (role: "content_manager" | "program_manager") =>
+    request<StaffMeDto>("/auth/staff/dev-login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role }),
+    }),
+
+  getStaffMe: () => request<StaffMeDto>("/auth/staff/me"),
+
+  staffLogout: () =>
+    request<{ message: string }>("/auth/staff/logout", { method: "POST" }),
+
+  // Program Manager — Real Overview & Student Management
+  getPMOverview: () => request<PMOverviewDto>("/program-manager/overview"),
+
+  listPMStudents: (params?: {
+    status?: string;
+    q?: string;
+    page?: number;
+    page_size?: number;
+  }) => {
+    const query = new URLSearchParams();
+    if (params?.status) query.set("status", params.status);
+    if (params?.q?.trim()) query.set("q", params.q.trim());
+    if (params?.page) query.set("page", String(params.page));
+    if (params?.page_size) query.set("page_size", String(params.page_size));
+    const qs = query.toString();
+    return request<PMStudentListResponse>(
+      `/program-manager/students${qs ? `?${qs}` : ""}`
+    );
+  },
+
+  approvePMStudent: (userId: string) =>
+    request<PMStudentRowDto>(`/program-manager/students/${userId}/approve`, {
+      method: "POST",
+    }),
+
+  rejectPMStudent: (userId: string, reason: string) =>
+    request<PMStudentRowDto>(`/program-manager/students/${userId}/reject`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    }),
+
+  suspendPMStudent: (userId: string, reason: string) =>
+    request<PMStudentRowDto>(`/program-manager/students/${userId}/suspend`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    }),
+
+  bulkApprovePMStudents: (user_ids: string[]) =>
+    request<{ message: string }>("/program-manager/students/bulk-approve", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user_ids }),
     }),
 };

@@ -5,8 +5,10 @@ from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.api.deps import get_optional_staff, get_optional_student, require_staff_roles
 from app.core.exceptions import AppError, NotFoundError
 from app.db.session import get_db
+from app.models.auth import StaffUser, User
 from app.models.content import Lesson, Quiz, QuizQuestion
 from app.models.course import Course, CourseDay
 from app.models.material import CourseMaterial
@@ -36,6 +38,7 @@ router = APIRouter(tags=["materials"])
     "/courses/{course_id}/days/{day_id}/upload-fast",
     response_model=CourseDayDetailOut,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_staff_roles("content_manager"))],
 )
 async def upload_to_day_single_tx(
     course_id: UUID,
@@ -181,6 +184,7 @@ async def upload_to_day_single_tx(
             course.status = "published"
 
     db.commit()
+    db.expire_all()
 
     # Reload only this single Day with relationships
     refreshed = db.scalar(
@@ -210,7 +214,11 @@ async def upload_to_day_single_tx(
     )
 
 
-@router.get("/courses/{course_id}/materials", response_model=list[MaterialOut])
+@router.get(
+    "/courses/{course_id}/materials",
+    response_model=list[MaterialOut],
+    dependencies=[Depends(require_staff_roles("content_manager", "program_manager"))],
+)
 def list_course_materials(course_id: UUID, db: Session = Depends(get_db)) -> list[MaterialOut]:
     course_service.get_course_or_404(db, course_id)
     stmt = (
@@ -225,6 +233,7 @@ def list_course_materials(course_id: UUID, db: Session = Depends(get_db)) -> lis
     "/courses/{course_id}/materials/upload",
     response_model=MaterialOut,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_staff_roles("content_manager"))],
 )
 async def upload_single_material(
     course_id: UUID,
@@ -267,6 +276,7 @@ async def upload_single_material(
     "/courses/{course_id}/materials/bulk-upload",
     response_model=BulkUploadResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_staff_roles("content_manager"))],
 )
 async def bulk_upload_materials(
     course_id: UUID,
@@ -378,7 +388,11 @@ async def bulk_upload_materials(
     )
 
 
-@router.post("/materials/{material_id}/parse", response_model=MaterialOut)
+@router.post(
+    "/materials/{material_id}/parse",
+    response_model=MaterialOut,
+    dependencies=[Depends(require_staff_roles("content_manager"))],
+)
 def reparse_material(material_id: UUID, db: Session = Depends(get_db)) -> MaterialOut:
     material = db.scalar(select(CourseMaterial).where(CourseMaterial.id == material_id))
     if material is None:
@@ -388,10 +402,25 @@ def reparse_material(material_id: UUID, db: Session = Depends(get_db)) -> Materi
 
 
 @router.get("/materials/{material_id}/download")
-def download_material(material_id: UUID, db: Session = Depends(get_db)) -> FileResponse:
+def download_material(
+    material_id: UUID,
+    db: Session = Depends(get_db),
+    staff: StaffUser | None = Depends(get_optional_staff),
+    student: User | None = Depends(get_optional_student),
+) -> FileResponse:
     material = db.scalar(select(CourseMaterial).where(CourseMaterial.id == material_id))
     if material is None:
         raise NotFoundError("Material not found")
+
+    # Staff can download any material; students may ONLY download practice files once approved
+    if staff is None:
+        if student is None:
+            raise AppError("Please sign in to download this file.", status_code=401, code="UNAUTHORIZED")
+        if not student.profile_completed or student.approval_status != "approved":
+            raise AppError("Your account is not approved to download files yet.", status_code=403, code="FORBIDDEN")
+        if material.slot != "practice":
+            raise AppError("Only practice files are downloadable by students.", status_code=403, code="DOWNLOAD_NOT_ALLOWED")
+
     file_path = storage_service.get_file_path(material.stored_filename)
     return FileResponse(
         path=file_path,
@@ -400,7 +429,11 @@ def download_material(material_id: UUID, db: Session = Depends(get_db)) -> FileR
     )
 
 
-@router.delete("/materials/{material_id}", response_model=MessageResponse)
+@router.delete(
+    "/materials/{material_id}",
+    response_model=MessageResponse,
+    dependencies=[Depends(require_staff_roles("content_manager"))],
+)
 def delete_material(material_id: UUID, db: Session = Depends(get_db)) -> MessageResponse:
     material = db.scalar(select(CourseMaterial).where(CourseMaterial.id == material_id))
     if material is None:

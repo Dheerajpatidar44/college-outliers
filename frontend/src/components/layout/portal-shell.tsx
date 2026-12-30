@@ -1,21 +1,13 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import {
-  LayoutGrid,
-  ChevronDown,
-  Sun,
-  Moon,
-  LogOut,
-  GraduationCap,
-  Briefcase,
-  FileEdit,
-  type LucideIcon,
-} from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Sun, Moon, LogOut, type LucideIcon } from "lucide-react";
 import { BrandLogo } from "./brand-logo";
 import { useApp } from "@/components/providers/app-provider";
+import { api } from "@/lib/api";
+import type { StaffMeDto, StaffRole } from "@/types/auth";
 import { getInitials } from "@/data/activity";
 import { cn } from "@/lib/utils";
 
@@ -26,32 +18,13 @@ export interface PortalNavItem {
   exact?: boolean;
 }
 
-const PORTAL_SWITCHER = [
-  {
-    href: "/dashboard",
-    label: "Student Panel",
-    role: "Learner View",
-    icon: GraduationCap,
-  },
-  {
-    href: "/program-manager",
-    label: "Program Manager",
-    role: "Cohorts & Reports",
-    icon: Briefcase,
-  },
-  {
-    href: "/content-manager",
-    label: "Content Manager",
-    role: "Courses & Uploads",
-    icon: FileEdit,
-  },
-];
-
 export function PortalShell({
   portalName,
   portalBadge,
   roleLabel,
   basePath,
+  expectedRole,
+  loginPath,
   navItems,
   children,
 }: {
@@ -59,31 +32,72 @@ export function PortalShell({
   portalBadge: string;
   roleLabel: string;
   basePath: string;
+  expectedRole: StaffRole;
+  loginPath: string;
   navItems: PortalNavItem[];
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { user, toggleDarkMode } = useApp();
-  const [switcherOpen, setSwitcherOpen] = useState(false);
-  const switcherRef = useRef<HTMLDivElement>(null);
+  const [staff, setStaff] = useState<StaffMeDto | null>(null);
+  const [checkingAuth, setCheckingAuth] = useState(true);
+
+  const isLoginRoute = pathname === loginPath;
 
   useEffect(() => {
-    const handleOutside = (event: MouseEvent) => {
-      if (
-        switcherRef.current &&
-        !switcherRef.current.contains(event.target as Node)
-      ) {
-        setSwitcherOpen(false);
-      }
+    if (isLoginRoute) {
+      setCheckingAuth(false);
+      return;
+    }
+    let active = true;
+    setCheckingAuth(true);
+    api
+      .getStaffMe()
+      .then((me) => {
+        if (!active) return;
+        if (me.role !== expectedRole && me.role !== "admin") {
+          router.replace(loginPath);
+          return;
+        }
+        setStaff(me);
+      })
+      .catch(() => {
+        if (active) router.replace(loginPath);
+      })
+      .finally(() => {
+        if (active) setCheckingAuth(false);
+      });
+    return () => {
+      active = false;
     };
-    document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, []);
+  }, [isLoginRoute, expectedRole, loginPath, router]);
+
+  if (isLoginRoute) {
+    return <>{children}</>;
+  }
+
+  if (checkingAuth || !staff) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F5F7FA] text-[14px] font-semibold text-[#64748B] dark:bg-[#0B0F19]">
+        Checking staff session...
+      </div>
+    );
+  }
+
+  const handleSignOut = async () => {
+    try {
+      await api.staffLogout();
+    } catch {
+      // Redirect regardless
+    }
+    router.replace(loginPath);
+  };
 
   const isActive = (item: PortalNavItem) =>
     item.exact ? pathname === item.href : pathname.startsWith(item.href);
 
-  const initials = getInitials(user.name);
+  const initials = getInitials(staff.full_name);
 
   return (
     <div className="min-h-screen bg-[#F5F7FA] text-[#05192D] font-body dark:bg-[#0B0F19] dark:text-slate-100">
@@ -122,13 +136,14 @@ export function PortalShell({
         </nav>
 
         <div className="border-t border-[#E2E8F0] p-3.5 dark:border-slate-800">
-          <Link
-            href="/login"
-            className="flex items-center gap-2.5 rounded-[6px] px-3 py-2 text-[13px] font-semibold text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-rose-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-rose-400"
+          <button
+            type="button"
+            onClick={() => void handleSignOut()}
+            className="flex w-full items-center gap-2.5 rounded-[6px] px-3 py-2 text-[13px] font-semibold text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-rose-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-rose-400 cursor-pointer"
           >
             <LogOut className="h-4 w-4" />
             <span>Sign out</span>
-          </Link>
+          </button>
         </div>
       </aside>
 
@@ -152,62 +167,6 @@ export function PortalShell({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-2.5">
-            {/* Portal Switcher */}
-            <div ref={switcherRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setSwitcherOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#E2E8F0] bg-white px-3 py-1.5 text-[12.5px] font-semibold text-[#05192D] transition hover:bg-[#F1F5F9] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                <LayoutGrid className="h-3.5 w-3.5 text-[#059669] dark:text-[#03EF62]" />
-                <span className="hidden sm:inline">Switch Panel</span>
-                <ChevronDown className="h-3.5 w-3.5 text-[#64748B]" />
-              </button>
-
-              {switcherOpen && (
-                <div className="absolute right-0 mt-2 w-60 overflow-hidden rounded-lg border border-[#E2E8F0] bg-white shadow-lg dark:border-slate-700 dark:bg-[#111827]">
-                  <p className="border-b border-[#EDF2F7] px-3.5 py-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#64748B] dark:border-slate-800 dark:text-slate-400">
-                    Active Panels
-                  </p>
-                  <div className="p-1.5 space-y-0.5">
-                    {PORTAL_SWITCHER.map((panel) => {
-                      const Icon = panel.icon;
-                      const isCurrent =
-                        panel.href === "/dashboard"
-                          ? pathname.startsWith("/dashboard")
-                          : pathname.startsWith(panel.href);
-                      return (
-                        <Link
-                          key={panel.href}
-                          href={panel.href}
-                          onClick={() => setSwitcherOpen(false)}
-                          className={cn(
-                            "flex items-center gap-2.5 rounded-[6px] px-3 py-2 text-[13px] transition",
-                            isCurrent
-                              ? "bg-[#E3F9F1] text-[#053B2C] font-semibold dark:bg-emerald-500/15 dark:text-[#03EF62]"
-                              : "text-[#334155] hover:bg-[#F1F5F9] dark:text-slate-200 dark:hover:bg-slate-800"
-                          )}
-                        >
-                          <Icon className="h-4 w-4 shrink-0" />
-                          <span className="min-w-0">
-                            <span className="block font-semibold leading-tight">
-                              {panel.label}
-                            </span>
-                            <span className="block text-[11px] font-normal text-[#64748B] dark:text-slate-400">
-                              {panel.role}
-                            </span>
-                          </span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                  <p className="border-t border-[#EDF2F7] px-3.5 py-2 text-[11px] text-[#64748B] dark:border-slate-800 dark:text-slate-400">
-                    Admin &amp; Faculty panels planned next.
-                  </p>
-                </div>
-              )}
-            </div>
-
             <button
               type="button"
               onClick={toggleDarkMode}
@@ -221,12 +180,17 @@ export function PortalShell({
               )}
             </button>
 
-            <span
-              className="flex h-9 w-9 items-center justify-center rounded-[6px] bg-[#05192D] text-[11.5px] font-bold text-[#03EF62] dark:bg-[#03EF62] dark:text-[#05192D]"
-              title={user.name}
-            >
-              {initials}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="hidden max-w-[140px] truncate text-[12.5px] font-semibold text-[#05192D] dark:text-slate-200 sm:inline">
+                {staff.full_name}
+              </span>
+              <span
+                className="flex h-9 w-9 items-center justify-center rounded-[6px] bg-[#05192D] text-[11.5px] font-bold text-[#03EF62] dark:bg-[#03EF62] dark:text-[#05192D]"
+                title={`${staff.full_name} (${staff.email})`}
+              >
+                {initials}
+              </span>
+            </div>
           </div>
         </header>
 

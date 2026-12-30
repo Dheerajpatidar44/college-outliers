@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import require_staff_roles
 from app.core.exceptions import NotFoundError
 from app.db.session import get_db
 from app.models.content import Lesson, Quiz, QuizQuestion
@@ -14,7 +15,10 @@ from app.services import quiz_service
 from app.services.html_sanitizer import sanitize_lesson_html
 from app.services.material_service import serialize_quiz
 
-router = APIRouter(tags=["content"])
+router = APIRouter(
+    tags=["content"],
+    dependencies=[Depends(require_staff_roles("content_manager"))],
+)
 
 
 @router.post("/days/{day_id}/lessons", response_model=LessonOut)

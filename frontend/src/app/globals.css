@@ -256,3 +256,101 @@ body {
 .lesson-prose .selectedCell {
   background-color: rgba(3, 239, 98, 0.18) !important;
 }
+
+/* Brand-matched SweetAlert2 popups & toasts */
+.co-swal-popup {
+  border-radius: 16px !important;
+  font-family: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif !important;
+  box-shadow: 0 24px 64px rgba(5, 25, 45, 0.28) !important;
+  padding: 1.5rem 1.5rem 1.35rem !important;
+}
+
+.co-swal-title {
+  font-family: var(--font-manrope), ui-sans-serif, system-ui, sans-serif !important;
+  font-size: 1.25rem !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em !important;
+}
+
+.co-swal-text {
+  font-size: 0.9rem !important;
+  line-height: 1.55 !important;
+}
+
+.co-swal-btn {
+  border-radius: 8px !important;
+  font-weight: 700 !important;
+  font-size: 0.85rem !important;
+  padding: 0.65rem 1.25rem !important;
+}
+
+.co-swal-btn-darktext {
+  color: #05192d !important;
+}
+
+.co-swal-cancel {
+  color: #334155 !important;
+}
+
+.dark .co-swal-cancel {
+  color: #e2e8f0 !important;
+}
+
+.co-swal-input-label {
+  font-size: 0.8rem !important;
+  font-weight: 600 !important;
+  text-align: left !important;
+  width: 100% !important;
+  margin-bottom: 0.35rem !important;
+}
+
+.co-swal-textarea {
+  font-size: 0.85rem !important;
+  border-radius: 8px !important;
+  margin: 0.25rem 0 0 !important;
+}
+
+.co-swal-close {
+  transition: transform 0.2s ease, color 0.15s ease !important;
+}
+
+.co-swal-close:hover {
+  transform: rotate(90deg) !important;
+}
+
+.co-swal-toast {
+  border-radius: 12px !important;
+  box-shadow: 0 12px 32px rgba(5, 25, 45, 0.2) !important;
+  border: 1px solid #e2e8f0 !important;
+  font-family: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif !important;
+}
+
+.dark .co-swal-toast {
+  border-color: #334155 !important;
+}
+
+.co-swal-toast-title {
+  font-family: var(--font-manrope), ui-sans-serif, system-ui, sans-serif !important;
+  font-size: 0.9rem !important;
+  font-weight: 700 !important;
+}
+
+.co-swal-toast-text {
+  font-size: 0.8rem !important;
+}
+
+.co-swal-progress-success {
+  background: #03ef62 !important;
+}
+
+.co-swal-progress-error {
+  background: #f43f5e !important;
+}
+
+.co-swal-progress-warning {
+  background: #f59e0b !important;
+}
+
+.co-swal-progress-info {
+  background: #0ea5e9 !important;
+}

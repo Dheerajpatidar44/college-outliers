@@ -1,64 +1,153 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { api } from "@/lib/api";
+import { useUiFeedback } from "@/components/providers/ui-feedback-provider";
+import { ConfettiBurst, type CelebrationEvent } from "@/components/ui/confetti-burst";
+import type { StudentMeDto } from "@/types/auth";
 import type { UserState } from "@/types";
 
-const STORAGE_KEY = "college-outliers-state-v3";
+const THEME_KEY = "college-outliers-theme-v1";
 
-const DEFAULT_STATE: UserState = {
-  isAuthenticated: true,
-  name: "Aarav Mehta",
-  email: "aarav@collegeoutliers.in",
-  college: "LNCT Bhopal",
-  city: "Bhopal",
-  points: 120,
-  streak: 3,
-  completedIds: ["ch1-l1", "ch1-l2"],
+const EMPTY_USER: UserState = {
+  isAuthenticated: false,
+  id: "",
+  name: "",
+  email: "",
+  avatarUrl: null,
+  whatsappNumber: null,
+  whatsappVerified: false,
+  whatsappOptIn: true,
+  occupation: null,
+  college: "",
+  city: "",
+  profileCompleted: false,
+  approvalStatus: "incomplete",
+  rejectionReason: null,
+  points: 0,
+  streak: 0,
+  completedIds: [],
   darkMode: false,
 };
+
+function mapStudentMeToState(dto: StudentMeDto, darkMode: boolean): UserState {
+  return {
+    isAuthenticated: true,
+    id: dto.id,
+    name: dto.full_name,
+    email: dto.email,
+    avatarUrl: dto.avatar_url,
+    whatsappNumber: dto.whatsapp_number,
+    whatsappVerified: dto.whatsapp_verified,
+    whatsappOptIn: dto.whatsapp_opt_in,
+    occupation: dto.occupation,
+    college: dto.college ?? "",
+    city: dto.city ?? "",
+    profileCompleted: dto.profile_completed,
+    approvalStatus: dto.approval_status,
+    rejectionReason: dto.rejection_reason,
+    points: dto.points,
+    streak: dto.streak,
+    completedIds: [...dto.completed_lesson_ids, ...dto.completed_quiz_ids],
+    darkMode,
+  };
+}
 
 interface AppContextValue {
   user: UserState;
   hydrated: boolean;
+  authLoading: boolean;
   toggleDarkMode: () => void;
-  completeCourseItem: (itemId: string, rewardPoints: number) => void;
+  refreshStudent: () => Promise<StudentMeDto | null>;
+  applyStudentDto: (dto: StudentMeDto) => void;
+  logoutStudent: () => Promise<void>;
+  celebrate: (points: number, label?: string) => void;
+  completeCourseItem: (
+    itemId: string,
+    rewardPoints: number,
+    kind?: "lesson" | "quiz"
+  ) => Promise<void>;
   updateProfile: (payload: {
     name: string;
+    occupation?: string;
     college: string;
     city: string;
-  }) => void;
-  loginMock: (payload: {
-    name?: string;
-    email: string;
-    college?: string;
-    city?: string;
-  }) => void;
+    whatsappOptIn?: boolean;
+  }) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<UserState>(DEFAULT_STATE);
+  const { toast: globalToast } = useUiFeedback();
+  const [user, setUser] = useState<UserState>(EMPTY_USER);
   const [hydrated, setHydrated] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [celebration, setCelebration] = useState<CelebrationEvent | null>(null);
 
-  useEffect(() => {
+  const celebrate = useCallback((points: number, label?: string) => {
+    setCelebration((prev) => ({
+      id: (prev?.id ?? 0) + 1,
+      points,
+      label,
+    }));
+  }, []);
+
+  const showToast = useCallback(
+    (message: string) => {
+      globalToast.success(message);
+    },
+    [globalToast]
+  );
+
+  const applyStudentDto = useCallback((dto: StudentMeDto) => {
+    setUser((prev) => mapStudentMeToState(dto, prev.darkMode));
+  }, []);
+
+  const refreshStudent = useCallback(async (): Promise<StudentMeDto | null> => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<UserState>;
-        setUser({ ...DEFAULT_STATE, ...parsed });
-      }
+      const dto = await api.getStudentMe();
+      setUser((prev) => mapStudentMeToState(dto, prev.darkMode));
+      return dto;
     } catch {
-      // Ignore malformed localStorage
+      setUser((prev) => ({ ...EMPTY_USER, darkMode: prev.darkMode }));
+      return null;
     }
+  }, []);
+
+  // Hydrate dark mode preference + real student session cookie
+  useEffect(() => {
+    let dark = false;
+    try {
+      dark = localStorage.getItem(THEME_KEY) === "dark";
+    } catch {
+      // Ignore storage issues
+    }
+    setUser((prev) => ({ ...prev, darkMode: dark }));
     setHydrated(true);
+
+    let active = true;
+    api
+      .getStudentMe()
+      .then((dto) => {
+        if (active) setUser(mapStudentMeToState(dto, dark));
+      })
+      .catch(() => {
+        if (active) setUser({ ...EMPTY_USER, darkMode: dark });
+      })
+      .finally(() => {
+        if (active) setAuthLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
     if (!hydrated) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
+      localStorage.setItem(THEME_KEY, user.darkMode ? "dark" : "light");
     } catch {
       // Ignore storage quota issues
     }
@@ -68,84 +157,103 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } else {
       root.classList.remove("dark");
     }
-  }, [user, hydrated]);
+  }, [user.darkMode, hydrated]);
 
-  const showToast = (message: string) => {
-    setToast(message);
-    window.setTimeout(() => {
-      setToast((prev) => (prev === message ? null : prev));
-    }, 3200);
-  };
-
-  const toggleDarkMode = () => {
+  const toggleDarkMode = useCallback(() => {
     setUser((prev) => ({ ...prev, darkMode: !prev.darkMode }));
-  };
+  }, []);
 
-  const completeCourseItem = (itemId: string, rewardPoints: number) => {
-    setUser((prev) => {
-      if (prev.completedIds.includes(itemId)) return prev;
-      return {
-        ...prev,
-        points: prev.points + rewardPoints,
-        completedIds: [...prev.completedIds, itemId],
-      };
-    });
-    showToast(`Completed! +${rewardPoints} pts earned`);
-  };
+  const logoutStudent = useCallback(async () => {
+    try {
+      await api.studentLogout();
+    } catch {
+      // Clear local state regardless
+    }
+    setUser((prev) => ({ ...EMPTY_USER, darkMode: prev.darkMode }));
+  }, []);
 
-  const updateProfile = (payload: {
-    name: string;
-    college: string;
-    city: string;
-  }) => {
-    setUser((prev) => ({
-      ...prev,
-      name: payload.name.trim() || prev.name,
-      college: payload.college.trim() || prev.college,
-      city: payload.city.trim() || prev.city,
-    }));
-    showToast("Profile updated");
-  };
+  const completeCourseItem = useCallback(
+    async (
+      itemId: string,
+      rewardPoints: number,
+      kind: "lesson" | "quiz" = "lesson"
+    ) => {
+      if (kind === "lesson") {
+        // Optimistic instant UI update (DB save runs right alongside)
+        setUser((prev) => {
+          if (prev.completedIds.includes(itemId)) return prev;
+          return {
+            ...prev,
+            points: prev.points + rewardPoints,
+            completedIds: [...prev.completedIds, itemId],
+          };
+        });
+        try {
+          const res = await api.completeStudentLesson(itemId);
+          setUser((prev) => ({
+            ...prev,
+            points: res.total_points,
+            streak: res.streak,
+          }));
+        } catch {
+          showToast("Could not sync lesson progress.");
+          void refreshStudent();
+        }
+        return;
+      }
 
-  const loginMock = (payload: {
-    name?: string;
-    email: string;
-    college?: string;
-    city?: string;
-  }) => {
-    setUser((prev) => ({
-      ...prev,
-      isAuthenticated: true,
-      name: payload.name?.trim() || prev.name,
-      email: payload.email.trim() || prev.email,
-      college: payload.college?.trim() || prev.college,
-      city: payload.city?.trim() || prev.city,
-    }));
-    showToast(
-      `Welcome back, ${(payload.name?.trim() || user.name).split(" ")[0]}!`
-    );
-  };
+      // Quiz submission is already graded & persisted server-side
+      setUser((prev) => {
+        if (prev.completedIds.includes(itemId)) return prev;
+        return {
+          ...prev,
+          points: prev.points + rewardPoints,
+          completedIds: [...prev.completedIds, itemId],
+        };
+      });
+      void refreshStudent();
+    },
+    [refreshStudent, showToast]
+  );
+
+  const updateProfile = useCallback(
+    async (payload: {
+      name: string;
+      occupation?: string;
+      college: string;
+      city: string;
+      whatsappOptIn?: boolean;
+    }) => {
+      const dto = await api.updateStudentProfile({
+        full_name: payload.name.trim(),
+        occupation: payload.occupation,
+        college: payload.college.trim(),
+        city: payload.city.trim(),
+        whatsapp_opt_in: payload.whatsappOptIn,
+      });
+      setUser((prev) => mapStudentMeToState(dto, prev.darkMode));
+      showToast("Profile updated");
+    },
+    [showToast]
+  );
 
   return (
     <AppContext.Provider
       value={{
         user,
         hydrated,
+        authLoading,
         toggleDarkMode,
+        refreshStudent,
+        applyStudentDto,
+        logoutStudent,
+        celebrate,
         completeCourseItem,
         updateProfile,
-        loginMock,
       }}
     >
       {children}
-      {toast && (
-        <div className="fixed bottom-20 right-4 z-50 md:bottom-6 md:right-6">
-          <div className="flex items-center gap-2 rounded-md border border-[#03EF62]/40 bg-[#05192D] px-4 py-2.5 text-[13px] font-semibold text-white shadow-lg">
-            <span className="h-2 w-2 rounded-full bg-[#03EF62]" />
-            <span>{toast}</span>
-          </div>
-        </div>
-      )}
+      <ConfettiBurst event={celebration} />
     </AppContext.Provider>
   );
 }

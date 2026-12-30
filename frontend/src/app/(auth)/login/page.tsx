@@ -1,146 +1,120 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Sparkles, Trophy, Flame, Zap } from "lucide-react";
-import { BrandLogo } from "@/components/layout/brand-logo";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Zap } from "lucide-react";
+import { GoogleSignInButton } from "@/components/auth/google-signin-button";
 import { useApp } from "@/components/providers/app-provider";
+import { api } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { loginMock } = useApp();
-  const [email, setEmail] = useState("aarav@collegeoutliers.in");
-  const [password, setPassword] = useState("••••••••");
+  const { user, authLoading, applyStudentDto } = useApp();
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    loginMock({ email });
-    router.push("/dashboard");
-  };
+  const routeStudent = useCallback(() => {
+    router.replace("/dashboard");
+  }, [router]);
 
-  const handleDemo = () => {
-    loginMock({
-      name: "Aarav Mehta",
-      email: "aarav@collegeoutliers.in",
-      college: "LNCT Bhopal",
-      city: "Bhopal",
-    });
-    router.push("/dashboard");
-  };
+  useEffect(() => {
+    if (!authLoading && user.isAuthenticated) {
+      routeStudent();
+    }
+  }, [authLoading, user, routeStudent]);
+
+  const handleGoogleCredential = useCallback(
+    async (credential: string) => {
+      setSubmitting(true);
+      setError(null);
+      try {
+        const dto = await api.studentGoogleLogin(credential);
+        applyStudentDto(dto);
+        routeStudent();
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Google sign-in failed. Please try again."
+        );
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [applyStudentDto, routeStudent]
+  );
+
+  const handleGoogleError = useCallback((msg: string) => {
+    setError(msg);
+  }, []);
 
   return (
-    <div className="grid min-h-screen lg:grid-cols-2 bg-[var(--background)]">
-      {/* Left Form */}
-      <div className="flex flex-col justify-between p-6 sm:p-10">
-        <BrandLogo href="/" />
+    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#05192D] px-4 py-12">
+      {/* Geometric Background Accents (DataCamp-style) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 overflow-hidden"
+      >
+        {/* Top-left angled violet & cyan beams */}
+        <div className="absolute -left-24 -top-24 h-72 w-80 -rotate-[22deg] bg-[#7933FF]/90" />
+        <div className="absolute -left-16 top-20 h-14 w-[420px] -rotate-[22deg] bg-[#5ED1FF]" />
+        <div className="absolute left-36 -top-12 h-32 w-24 rotate-[18deg] bg-[#0077FF]/80" />
 
-        <div className="mx-auto w-full max-w-md py-10">
-          <h1 className="font-headline text-3xl font-extrabold tracking-tight text-primary-navy dark:text-white">
-            Welcome back 👋
-          </h1>
-          <p className="mt-2 text-sm text-[var(--muted-foreground)]">
-            Continue your Data Analytics streak and climb the leaderboard.
-          </p>
+        {/* Right cyan diagonal beam */}
+        <div className="absolute -right-28 top-1/4 h-28 w-[420px] -rotate-[24deg] bg-[#00A8F3]" />
+        <div className="absolute -right-20 top-[calc(25%+88px)] h-12 w-[360px] -rotate-[24deg] bg-[#45E3FF]/90" />
 
-          <form onSubmit={handleSubmit} className="mt-8 space-y-4">
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-[var(--foreground)]">
-                Email Address
-              </label>
-              <Input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@college.edu"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-[var(--foreground)]">
-                Password
-              </label>
-              <Input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter password"
-              />
-            </div>
-
-            <Button type="submit" size="lg" className="w-full">
-              Log in to Dashboard
-              <ArrowRight className="h-4 w-4" />
-            </Button>
-          </form>
-
-          <div className="my-5 flex items-center gap-3 text-xs font-medium text-[var(--muted-foreground)]">
-            <span className="h-px flex-1 bg-[var(--border)]" />
-            <span>or quick preview</span>
-            <span className="h-px flex-1 bg-[var(--border)]" />
-          </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="lg"
-            className="w-full"
-            onClick={handleDemo}
-          >
-            <Sparkles className="h-4 w-4 text-[var(--primary)]" />
-            Continue as Demo Student
-          </Button>
-
-          <p className="mt-6 text-center text-sm text-[var(--muted-foreground)]">
-            New to College Outliers?{" "}
-            <Link
-              href="/signup"
-              className="font-semibold text-[var(--primary)] hover:underline"
-            >
-              Create an account
-            </Link>
-          </p>
-        </div>
-
-        <p className="text-xs text-[var(--muted-foreground)]">
-          Mock authentication — Better Auth + FastAPI will connect in backend
-          phase.
-        </p>
+        {/* Bottom-left overlapping circles */}
+        <div className="absolute -bottom-24 left-12 h-48 w-48 rounded-full bg-[#7933FF]/90" />
+        <div className="absolute -bottom-28 -left-10 h-52 w-52 rounded-full bg-[#00C2FF]/90" />
       </div>
 
-      {/* Right Visual Panel */}
-      <div className="hidden relative overflow-hidden bg-primary-navy p-12 text-white lg:flex lg:flex-col lg:justify-between">
-        <div className="inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-primary-teal">
-          <Zap className="h-3.5 w-3.5" />
-          Gamified Skill Building
-        </div>
+      {/* Centered Brand + White Popup Card */}
+      <div className="relative z-10 flex w-full max-w-[440px] flex-col items-center">
+        <Link
+          href="/"
+          className="mb-8 inline-flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#03EF62] rounded-lg"
+        >
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#03EF62]/15 text-[#03EF62] ring-1 ring-[#03EF62]/40">
+            <Zap className="h-5 w-5 fill-current" />
+          </span>
+          <span className="font-headline text-[24px] font-bold tracking-[-0.02em] text-white">
+            College Outliers
+          </span>
+        </Link>
 
-        <div className="max-w-md space-y-6">
-          <h2 className="text-4xl font-extrabold leading-tight">
-            Small daily wins turn beginners into stand-out freshers.
-          </h2>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="rounded-2xl bg-white/10 p-4 backdrop-blur-sm">
-              <Flame className="h-5 w-5 text-amber-300" />
-              <p className="mt-2 text-2xl font-extrabold">6+ Days</p>
-              <p className="text-xs text-indigo-100">Average active streak</p>
+        <div className="w-full rounded-[6px] bg-white px-7 py-9 text-center shadow-[0_24px_60px_rgba(0,0,0,0.45)] sm:px-10 sm:py-11">
+          <h1 className="font-headline text-[26px] font-bold tracking-[-0.02em] text-[#05192D]">
+            Welcome Back!
+          </h1>
+          <p className="mt-2 text-[14px] leading-relaxed text-[#5B6B7F]">
+            Sign in with your Google account to continue learning.
+          </p>
+
+          {error && (
+            <div className="mt-5 rounded-[6px] border border-rose-200 bg-rose-50 px-4 py-2.5 text-left text-[13px] font-medium text-rose-800">
+              {error}
             </div>
-            <div className="rounded-2xl bg-white/10 p-4 backdrop-blur-sm">
-              <Trophy className="h-5 w-5 text-emerald-300" />
-              <p className="mt-2 text-2xl font-extrabold">5 Modules</p>
-              <p className="text-xs text-indigo-100">Data Analytics starter</p>
-            </div>
+          )}
+
+          <div className="mt-8 flex flex-col items-center">
+            <GoogleSignInButton
+              onCredential={handleGoogleCredential}
+              onError={handleGoogleError}
+              disabled={submitting}
+            />
+            {submitting && (
+              <p className="mt-3 text-[12.5px] font-semibold text-[#059669]">
+                Verifying your Google account...
+              </p>
+            )}
           </div>
-        </div>
 
-        <p className="text-sm text-white/75">
-          “Finally a learning platform that feels fun like a game, not a
-          textbook.”
-        </p>
+          <p className="mt-8 text-[12px] leading-relaxed text-[#64748B]">
+            By signing in, you accept our Terms of Use and Privacy Policy.
+          </p>
+        </div>
       </div>
     </div>
   );

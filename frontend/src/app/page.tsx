@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   BrainCircuit,
@@ -9,7 +10,9 @@ import {
   Compass,
   Database,
   Flame,
+  LayoutDashboard,
   LineChart,
+  LogOut,
   Mail,
   Menu,
   PieChart,
@@ -19,10 +22,13 @@ import {
   Sparkles,
   Table2,
   Trophy,
+  User,
   Video,
   X,
   Zap,
 } from "lucide-react";
+import { useApp } from "@/components/providers/app-provider";
+import { UserAvatar } from "@/components/layout/user-avatar";
 
 const CATEGORIES = [
   {
@@ -126,7 +132,34 @@ const HOW_IT_WORKS = [
 ];
 
 export default function LandingPage() {
+  const router = useRouter();
+  const { user, authLoading, logoutStudent } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleOutside = (event: MouseEvent) => {
+      if (
+        profileMenuRef.current &&
+        !profileMenuRef.current.contains(event.target as Node)
+      ) {
+        setProfileMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
+
+  const handleLogout = async () => {
+    setProfileMenuOpen(false);
+    await logoutStudent();
+    router.refresh();
+  };
+
+  const firstName = user.name.trim().split(/\s+/)[0] || "Student";
+
+  const dashboardTarget = "/dashboard";
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F4F6FA] text-[#15243B] antialiased">
@@ -170,18 +203,83 @@ export default function LandingPage() {
           </nav>
 
           <div className="flex items-center gap-2">
-            <Link
-              href="/login"
-              className="hidden sm:inline-flex items-center justify-center px-4 py-2 rounded-lg bg-white text-[#15243B] border border-[#CBD5E1] text-[14px] font-semibold hover:bg-[#EDF0F7] transition-colors"
-            >
-              Login
-            </Link>
-            <Link
-              href="/signup"
-              className="inline-flex items-center justify-center gap-1 px-4 md:px-5 py-2 rounded-lg bg-[#62D6C8] text-[#00201D] text-[14px] font-semibold hover:opacity-95 transition-transform active:scale-95"
-            >
-              Get Started
-            </Link>
+            {!authLoading && user.isAuthenticated ? (
+              <div
+                ref={profileMenuRef}
+                className="relative"
+                onMouseEnter={() => setProfileMenuOpen(true)}
+                onMouseLeave={() => setProfileMenuOpen(false)}
+              >
+                <button
+                  type="button"
+                  onClick={() => setProfileMenuOpen((v) => !v)}
+                  aria-label="Open profile menu"
+                  aria-expanded={profileMenuOpen}
+                  className="flex items-center gap-2 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#03EF62] cursor-pointer"
+                >
+                  <UserAvatar
+                    name={user.name}
+                    avatarUrl={user.avatarUrl}
+                    size="md"
+                  />
+                  <span className="hidden text-[13.5px] font-semibold text-[#05192D] sm:inline">
+                    {firstName}
+                  </span>
+                </button>
+
+                {profileMenuOpen && (
+                  <div className="absolute right-0 top-full w-56 pt-2">
+                    <div className="overflow-hidden rounded-lg border border-[#E2E8F0] bg-white shadow-lg">
+                    <div className="border-b border-[#EDF2F7] px-4 py-3">
+                      <p className="truncate font-headline text-[13.5px] font-bold text-[#05192D]">
+                        {user.name}
+                      </p>
+                      <p className="truncate text-[12px] text-[#64748B]">
+                        {user.email}
+                      </p>
+                    </div>
+                    <div className="p-1.5">
+                      <Link
+                        href={dashboardTarget}
+                        onClick={() => setProfileMenuOpen(false)}
+                        className="flex items-center gap-2.5 rounded-[6px] px-3 py-2 text-[13px] font-semibold text-[#334155] hover:bg-[#F1F5F9] hover:text-[#05192D]"
+                      >
+                        <LayoutDashboard className="h-4 w-4 text-[#64748B]" />
+                        <span>Dashboard</span>
+                      </Link>
+                      {user.approvalStatus === "approved" && (
+                        <Link
+                          href="/profile"
+                          onClick={() => setProfileMenuOpen(false)}
+                          className="flex items-center gap-2.5 rounded-[6px] px-3 py-2 text-[13px] font-semibold text-[#334155] hover:bg-[#F1F5F9] hover:text-[#05192D]"
+                        >
+                          <User className="h-4 w-4 text-[#64748B]" />
+                          <span>My Profile</span>
+                        </Link>
+                      )}
+                    </div>
+                    <div className="border-t border-[#EDF2F7] p-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleLogout()}
+                        className="flex w-full items-center gap-2.5 rounded-[6px] px-3 py-2 text-[13px] font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
+                      >
+                        <LogOut className="h-4 w-4" />
+                        <span>Log out</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                )}
+              </div>
+            ) : (
+              <Link
+                href="/login"
+                className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-[#05192D] text-white text-[14px] font-semibold hover:bg-[#0D2B4A] transition-colors"
+              >
+                Login
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
@@ -553,10 +651,10 @@ export default function LandingPage() {
               </p>
             </div>
             <Link
-              href="/signup"
+              href="/login"
               className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-[#62D6C8] text-[#00201D] text-[14px] font-semibold shrink-0 hover:opacity-95"
             >
-              <span>Create Free Account</span>
+              <span>Start Learning</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>

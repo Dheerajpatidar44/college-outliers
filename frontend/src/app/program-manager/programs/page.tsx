@@ -1,16 +1,45 @@
 "use client";
 
-import React, { useState } from "react";
-import { COHORT_PROGRAMS } from "@/data/program-manager";
+import React, { useEffect, useState } from "react";
+import { api } from "@/lib/api";
+import type { PMCourseReportDto } from "@/types/auth";
+import { useUiFeedback } from "@/components/providers/ui-feedback-provider";
 
-const FILTERS = ["All", "Active", "Upcoming"] as const;
-type CohortFilter = (typeof FILTERS)[number];
+const FILTERS = ["all", "published", "draft"] as const;
+type ProgramFilter = (typeof FILTERS)[number];
 
 export default function ProgramsPage() {
-  const [filter, setFilter] = useState<CohortFilter>("All");
+  const { toast } = useUiFeedback();
+  const [courses, setCourses] = useState<PMCourseReportDto[]>([]);
+  const [filter, setFilter] = useState<ProgramFilter>("all");
+  const [loading, setLoading] = useState(true);
 
-  const visiblePrograms = COHORT_PROGRAMS.filter(
-    (cohort) => filter === "All" || cohort.status === filter
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    api
+      .getPMOverview()
+      .then((res) => {
+        if (active) setCourses(res.courses);
+      })
+      .catch((err) => {
+        if (active) {
+          toast.error(
+            "Failed to load programs",
+            err instanceof Error ? err.message : undefined
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [toast]);
+
+  const visibleCourses = courses.filter(
+    (c) => filter === "all" || c.status === filter
   );
 
   return (
@@ -21,98 +50,124 @@ export default function ProgramsPage() {
             Program Directory
           </p>
           <h1 className="mt-1 font-headline text-[26px] font-bold leading-tight tracking-[-0.02em] text-[#05192D] dark:text-white sm:text-[28px]">
-            Programs &amp; Cohorts
+            Programs &amp; Courses
           </h1>
           <p className="mt-1 text-[14px] text-[#5B6B7F] dark:text-slate-400">
-            Basic cohort overview — scheduling and faculty assignment can plug
-            in next.
+            Live courses from the database with real learner counts and
+            completion progress.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          {FILTERS.map((option) => {
-            const active = filter === option;
-            return (
-              <button
-                key={option}
-                type="button"
-                onClick={() => setFilter(option)}
-                className={`rounded-[6px] px-3.5 py-1.5 text-[13px] font-semibold transition-colors cursor-pointer ${
-                  active
-                    ? "bg-[#05192D] text-white dark:bg-[#03EF62] dark:text-[#05192D]"
-                    : "bg-[#E8ECEF] text-[#05192D] hover:bg-[#DCE2E8] dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                }`}
-              >
-                {option}
-              </button>
-            );
-          })}
-        </div>
+        <select
+          aria-label="Filter programs by status"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value as ProgramFilter)}
+          className="h-10 self-start rounded-[6px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] font-semibold text-[#05192D] outline-none sm:self-auto dark:border-slate-700 dark:bg-[#111827] dark:text-white cursor-pointer"
+        >
+          {FILTERS.map((opt) => (
+            <option key={opt} value={opt} className="capitalize">
+              {opt === "all"
+                ? `All (${courses.length})`
+                : opt === "published"
+                  ? `Published (${courses.filter((c) => c.status === "published").length})`
+                  : `Draft (${courses.filter((c) => c.status === "draft").length})`}
+            </option>
+          ))}
+        </select>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-[#111827]">
-        <table className="w-full border-collapse text-left text-[13.5px]">
-          <thead className="border-b border-[#EDF2F7] bg-[#F8FAFC] text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B] dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
-            <tr>
-              <th className="px-5 py-3">Cohort</th>
-              <th className="px-4 py-3">Track</th>
-              <th className="px-4 py-3">Lead</th>
-              <th className="px-4 py-3">Students</th>
-              <th className="px-4 py-3">Completion</th>
-              <th className="px-5 py-3">Status</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#EDF2F7] dark:divide-slate-800">
-            {visiblePrograms.map((cohort) => (
-              <tr
-                key={cohort.id}
-                className="transition hover:bg-[#F8FAFC]/80 dark:hover:bg-slate-800/40"
-              >
-                <td className="px-5 py-4">
-                  <p className="font-headline text-[14px] font-bold text-[#05192D] dark:text-white">
-                    {cohort.name}
-                  </p>
-                  <p className="text-[12px] text-[#64748B] dark:text-slate-400">
-                    Starts {cohort.startDate}
-                  </p>
-                </td>
-                <td className="whitespace-nowrap px-4 py-4 font-medium text-[#334155] dark:text-slate-300">
-                  {cohort.track}
-                </td>
-                <td className="whitespace-nowrap px-4 py-4 text-[#475569] dark:text-slate-300">
-                  {cohort.lead}
-                </td>
-                <td className="whitespace-nowrap px-4 py-4 font-semibold tabular-nums">
-                  {cohort.students}
-                </td>
-                <td className="whitespace-nowrap px-4 py-4">
-                  <div className="flex items-center gap-2">
-                    <div className="h-2 w-20 overflow-hidden rounded-full bg-[#E2E8F0] dark:bg-slate-800">
-                      <div
-                        className="h-full rounded-full bg-[#05192D] dark:bg-[#03EF62]"
-                        style={{ width: `${cohort.completionRate}%` }}
-                      />
-                    </div>
-                    <span className="text-[12px] font-semibold tabular-nums">
-                      {cohort.completionRate}%
-                    </span>
-                  </div>
-                </td>
-                <td className="whitespace-nowrap px-5 py-4">
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${
-                      cohort.status === "Active"
-                        ? "bg-[#E3F9F1] text-[#053B2C] dark:bg-emerald-500/15 dark:text-[#03EF62]"
-                        : "bg-[#EDF0F7] text-[#334155] dark:bg-slate-800 dark:text-slate-300"
-                    }`}
-                  >
-                    {cohort.status}
-                  </span>
-                </td>
+      <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-sm dark:border-slate-800 dark:bg-[#111827]">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left text-[13.5px]">
+            <thead className="border-b border-[#EDF2F7] bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-[0.08em] text-[#64748B] dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
+              <tr>
+                <th className="px-5 py-3.5">Course</th>
+                <th className="px-4 py-3.5">Category</th>
+                <th className="px-4 py-3.5">Days Live</th>
+                <th className="px-4 py-3.5">Content</th>
+                <th className="px-4 py-3.5">Active Learners</th>
+                <th className="px-4 py-3.5">Avg Progress</th>
+                <th className="px-5 py-3.5">Status</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-[#EDF2F7] dark:divide-slate-800">
+              {loading ? (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="px-5 py-12 text-center text-[13px] text-[#64748B]"
+                  >
+                    Loading programs...
+                  </td>
+                </tr>
+              ) : visibleCourses.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="px-5 py-12 text-center text-[13px] text-[#64748B]"
+                  >
+                    No programs found.
+                  </td>
+                </tr>
+              ) : (
+                visibleCourses.map((course) => (
+                  <tr
+                    key={course.id}
+                    className="transition hover:bg-[#F8FAFC]/80 dark:hover:bg-slate-800/40"
+                  >
+                    <td className="px-5 py-4">
+                      <p className="font-headline text-[14.5px] font-bold text-[#05192D] dark:text-white">
+                        {course.title}
+                      </p>
+                      <p className="text-[12px] text-[#64748B] dark:text-slate-400">
+                        {course.level}
+                      </p>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-4 font-medium text-[#334155] dark:text-slate-300">
+                      {course.category}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-4 font-semibold tabular-nums text-[#05192D] dark:text-white">
+                      {course.published_days} / {course.total_days}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-4 text-[12.5px] text-[#475569] tabular-nums dark:text-slate-300">
+                      {course.total_lessons} lessons · {course.total_quizzes}{" "}
+                      quizzes
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-4 font-semibold tabular-nums">
+                      {course.active_students}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-4">
+                      <div className="flex items-center gap-2">
+                        <div className="h-2 w-20 overflow-hidden rounded-full bg-[#E2E8F0] dark:bg-slate-800">
+                          <div
+                            className="h-full rounded-full bg-[#05192D] dark:bg-[#03EF62]"
+                            style={{
+                              width: `${course.avg_progress_percent}%`,
+                            }}
+                          />
+                        </div>
+                        <span className="text-[12px] font-semibold tabular-nums">
+                          {course.avg_progress_percent}%
+                        </span>
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-4">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-bold capitalize ${
+                          course.status === "published"
+                            ? "bg-[#E3F9F1] text-[#053B2C] dark:bg-emerald-500/15 dark:text-[#03EF62]"
+                            : "bg-[#EDF0F7] text-[#334155] dark:bg-slate-800 dark:text-slate-300"
+                        }`}
+                      >
+                        {course.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

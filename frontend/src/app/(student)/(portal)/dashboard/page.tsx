@@ -12,35 +12,40 @@ import {
 } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
 import { api } from "@/lib/api";
+import type { LeaderboardRowDto, StudentActivityDto } from "@/types/auth";
 import type { StudentCourseCardDto } from "@/types/course";
-import { RECENT_ACTIVITY, buildLeaderboard } from "@/data/activity";
+import { getInitials } from "@/data/activity";
 
 export default function DashboardPage() {
   const { user } = useApp();
   const [publishedCourses, setPublishedCourses] = useState<StudentCourseCardDto[]>([]);
+  const [activity, setActivity] = useState<StudentActivityDto | null>(null);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardRowDto[]>([]);
   const firstName = user.name.split(" ")[0] || "Learner";
 
   useEffect(() => {
     let active = true;
-    api
-      .listStudentCourses()
-      .then((data) => {
-        if (active) setPublishedCourses(data);
-      })
-      .catch(() => {
-        if (active) setPublishedCourses([]);
-      });
+    Promise.all([
+      api.listStudentCourses().catch(() => [] as StudentCourseCardDto[]),
+      api.getStudentActivity().catch(() => null),
+      api.getStudentLeaderboard("weekly").catch(() => [] as LeaderboardRowDto[]),
+    ]).then(([courses, act, board]) => {
+      if (!active) return;
+      setPublishedCourses(courses);
+      setActivity(act);
+      setLeaderboard(board);
+    });
     return () => {
       active = false;
     };
   }, []);
 
   const primaryCourse = publishedCourses[0] ?? null;
-  const completedCount = user.completedIds.length;
-
-  const ranked = buildLeaderboard(user, "weekly");
-  const myRank = ranked.findIndex((entry) => entry.isCurrentUser) + 1;
-  const topFour = ranked.slice(0, 4);
+  const completedCount = activity?.completed_count ?? user.completedIds.length;
+  const myRank =
+    leaderboard.find((entry) => entry.is_current_user)?.rank ?? null;
+  const topFour = leaderboard.slice(0, 4);
+  const recentItems = activity?.items.slice(0, 3) ?? [];
 
   return (
     <div className="space-y-6">
@@ -80,7 +85,7 @@ export default function DashboardPage() {
             {user.points}
           </p>
           <p className="mt-2 text-[12px] font-medium text-[#5B6B7F] dark:text-slate-400">
-            Earned this week
+            Total earned
           </p>
         </div>
 
@@ -98,7 +103,7 @@ export default function DashboardPage() {
             </span>
           </p>
           <p className="mt-2 text-[12px] font-medium text-[#059669] dark:text-[#03EF62]">
-            On track today
+            {user.streak > 0 ? "On track today" : "Start today"}
           </p>
         </div>
 
@@ -125,7 +130,7 @@ export default function DashboardPage() {
             <CheckCircle2 className="h-4 w-4 text-[#584BC6] dark:text-indigo-400" />
           </div>
           <p className="mt-2.5 font-headline text-[26px] font-bold leading-none text-[#05192D] tabular-nums dark:text-white">
-            #{myRank}
+            {myRank ? `#${myRank}` : "—"}
           </p>
           <Link
             href="/leaderboard"
@@ -138,9 +143,7 @@ export default function DashboardPage() {
 
       {/* Main Content Grid */}
       <div className="grid gap-5 lg:grid-cols-12">
-        {/* Left: Active Course + Recent Activity */}
         <div className="space-y-5 lg:col-span-7">
-          {/* Active Course Banner Card */}
           <section className="rounded-xl bg-[#05192D] p-6 text-white">
             {primaryCourse ? (
               <>
@@ -185,15 +188,6 @@ export default function DashboardPage() {
                   Courses published in Content Manager will automatically show
                   up here for students.
                 </p>
-                <div className="mt-5">
-                  <Link
-                    href="/courses"
-                    className="inline-flex items-center gap-1.5 rounded-[4px] bg-white px-4 py-1.5 text-[13px] font-bold text-[#05192D] transition hover:bg-[#E2E8F0]"
-                  >
-                    <span>Go to Courses</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
               </>
             )}
           </section>
@@ -217,41 +211,48 @@ export default function DashboardPage() {
               </Link>
             </div>
 
-            <div className="divide-y divide-[#EDF2F7] dark:divide-slate-800">
-              {RECENT_ACTIVITY.slice(0, 3).map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center justify-between gap-4 px-5 py-3.5"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${
-                        item.type === "quiz"
-                          ? "bg-[#F3EEFF] text-[#584BC6] dark:bg-indigo-500/15 dark:text-indigo-300"
-                          : "bg-[#E3F9F1] text-[#059669] dark:bg-emerald-500/15 dark:text-[#03EF62]"
-                      }`}
-                    >
-                      {item.type === "quiz" ? (
-                        <HelpCircle className="h-4 w-4" />
-                      ) : (
-                        <CheckCircle2 className="h-4 w-4" />
-                      )}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-[13.5px] font-semibold text-[#05192D] dark:text-white">
-                        {item.title}
-                      </p>
-                      <p className="truncate text-[12px] text-[#64748B] dark:text-slate-400">
-                        {item.chapter} · {item.timeAgo}
-                      </p>
+            {recentItems.length === 0 ? (
+              <p className="px-5 py-8 text-center text-[13px] text-[#64748B]">
+                No activity yet. Start your first lesson to earn points!
+              </p>
+            ) : (
+              <div className="divide-y divide-[#EDF2F7] dark:divide-slate-800">
+                {recentItems.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-4 px-5 py-3.5"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${
+                          item.type === "quiz"
+                            ? "bg-[#F3EEFF] text-[#584BC6] dark:bg-indigo-500/15 dark:text-indigo-300"
+                            : "bg-[#E3F9F1] text-[#059669] dark:bg-emerald-500/15 dark:text-[#03EF62]"
+                        }`}
+                      >
+                        {item.type === "quiz" ? (
+                          <HelpCircle className="h-4 w-4" />
+                        ) : (
+                          <CheckCircle2 className="h-4 w-4" />
+                        )}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-[13.5px] font-semibold text-[#05192D] dark:text-white">
+                          {item.title}
+                        </p>
+                        <p className="truncate text-[12px] text-[#64748B] dark:text-slate-400">
+                          {item.chapter_label} ·{" "}
+                          {new Date(item.created_at).toLocaleDateString()}
+                        </p>
+                      </div>
                     </div>
+                    <span className="shrink-0 text-[12.5px] font-bold text-[#059669] tabular-nums dark:text-[#03EF62]">
+                      +{item.points} pts
+                    </span>
                   </div>
-                  <span className="shrink-0 text-[12.5px] font-bold text-[#059669] tabular-nums dark:text-[#03EF62]">
-                    +{item.points} pts
-                  </span>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </section>
         </div>
 
@@ -275,38 +276,42 @@ export default function DashboardPage() {
           </div>
 
           <div className="space-y-2 p-4">
-            {topFour.map((student, idx) => (
-              <div
-                key={student.id}
-                className={`flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 ${
-                  student.isCurrentUser
-                    ? "border border-[#03EF62]/60 bg-[#E3F9F1] dark:border-[#03EF62]/40 dark:bg-emerald-500/10"
-                    : "bg-[#F8FAFC] dark:bg-slate-800/50"
-                }`}
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="w-4 text-center text-[12px] font-bold text-[#64748B] tabular-nums dark:text-slate-400">
-                    {idx + 1}
-                  </span>
-                  <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[11px] font-bold ${student.avatarBg}`}
-                  >
-                    {student.initials}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-[13.5px] font-semibold text-[#05192D] dark:text-white">
-                      {student.name} {student.isCurrentUser && "(You)"}
-                    </p>
-                    <p className="truncate text-[11.5px] text-[#64748B] dark:text-slate-400">
-                      {student.college}
-                    </p>
+            {topFour.length === 0 ? (
+              <p className="py-6 text-center text-[13px] text-[#64748B]">
+                Rankings will appear as students complete lessons.
+              </p>
+            ) : (
+              topFour.map((student) => (
+                <div
+                  key={student.user_id}
+                  className={`flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 ${
+                    student.is_current_user
+                      ? "border border-[#03EF62]/60 bg-[#E3F9F1] dark:border-[#03EF62]/40 dark:bg-emerald-500/10"
+                      : "bg-[#F8FAFC] dark:bg-slate-800/50"
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="w-4 text-center text-[12px] font-bold text-[#64748B] tabular-nums dark:text-slate-400">
+                      {student.rank}
+                    </span>
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#05192D] text-[11px] font-bold text-[#03EF62]">
+                      {getInitials(student.full_name)}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-[13.5px] font-semibold text-[#05192D] dark:text-white">
+                        {student.full_name} {student.is_current_user && "(You)"}
+                      </p>
+                      <p className="truncate text-[11.5px] text-[#64748B] dark:text-slate-400">
+                        {student.college || student.city || "Learner"}
+                      </p>
+                    </div>
                   </div>
+                  <span className="shrink-0 text-[12.5px] font-bold text-[#05192D] tabular-nums dark:text-white">
+                    {student.points} pts
+                  </span>
                 </div>
-                <span className="shrink-0 text-[12.5px] font-bold text-[#05192D] tabular-nums dark:text-white">
-                  {student.weeklyPoints} pts
-                </span>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </section>
       </div>

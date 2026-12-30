@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Manrope, Instrument_Sans, Red_Hat_Mono } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/components/providers/app-provider";
+import { UiFeedbackProvider } from "@/components/providers/ui-feedback-provider";
 
 const manrope = Manrope({
   subsets: ["latin"],
@@ -38,7 +39,9 @@ export default function RootLayout({
         suppressHydrationWarning
         className={`${manrope.variable} ${instrumentSans.variable} ${redHatMono.variable} bg-[#f4f6fa] text-[#15243b] antialiased`}
       >
-        <AppProvider>{children}</AppProvider>
+        <UiFeedbackProvider>
+          <AppProvider>{children}</AppProvider>
+        </UiFeedbackProvider>
       </body>
     </html>
   );

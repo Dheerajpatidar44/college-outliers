@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   Check,
   Download,
-  ExternalLink,
   FileSpreadsheet,
   FileText,
   FolderArchive,
@@ -26,6 +25,9 @@ import type {
   LessonSection,
   QuizDto,
 } from "@/types/course";
+import { motion } from "motion/react";
+import { TAB_SPRING } from "@/lib/motion";
+import { useUiFeedback } from "@/components/providers/ui-feedback-provider";
 import { InlineLessonEditor } from "@/components/content-manager/inline-lesson-editor";
 import {
   InlineQuizEditor,
@@ -86,6 +88,7 @@ type SaveState = "idle" | "saving" | "saved" | "error";
 export default function CourseDayStudioPage() {
   const params = useParams<{ courseId: string }>();
   const courseId = params.courseId;
+  const { toast, confirm } = useUiFeedback();
 
   const [course, setCourse] = useState<CourseDetailDto | null>(null);
   const [selectedDayId, setSelectedDayId] = useState("");
@@ -448,16 +451,24 @@ export default function CourseDayStudioPage() {
   };
 
   const handleDeleteDay = async (day: CourseDayDetailDto) => {
-    const hasContent = day.lessons.length > 0 || day.quizzes.length > 0 || day.materials.length > 0;
-    if (
-      hasContent &&
-      !window.confirm(`Delete Day ${day.day_number} (${day.title}) and all its notes & quizzes?`)
-    ) {
-      return;
-    }
+    const hasContent =
+      day.lessons.length > 0 ||
+      day.quizzes.length > 0 ||
+      day.materials.length > 0;
+    const ok = await confirm({
+      title: `Delete Day ${day.day_number}?`,
+      message: hasContent
+        ? `This will permanently delete "${day.title}" and all its notes, quizzes, and practice files.`
+        : `Remove empty Day ${day.day_number} from this course?`,
+      confirmText: "Yes, Delete",
+      tone: "danger",
+    });
+    if (!ok.confirmed) return;
+
     setError(null);
     try {
       await api.deleteDay(day.id);
+      toast.warning(`Day ${day.day_number} Deleted`, day.title);
       setCourse((prev) => {
         if (!prev) return prev;
         const remaining = prev.days.filter((d) => d.id !== day.id);
@@ -469,7 +480,9 @@ export default function CourseDayStudioPage() {
         return { ...prev, days: remaining };
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete day");
+      const msg = err instanceof Error ? err.message : "Failed to delete day";
+      setError(msg);
+      toast.error("Delete failed", msg);
     }
   };
 
@@ -585,8 +598,14 @@ export default function CourseDayStudioPage() {
       hydrateDay(updatedDay, newestLessonId, newestQuizId);
       setActiveTab(slot === "quiz" ? "quiz" : "notes");
       setSaveState("saved");
+      toast.success(
+        slot === "quiz" ? "Quiz Uploaded" : "Note Uploaded",
+        fileList[0].name
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed");
+      const msg = err instanceof Error ? err.message : "Upload failed";
+      setError(msg);
+      toast.error("Upload failed", msg);
     } finally {
       setUploading(false);
     }
@@ -609,8 +628,15 @@ export default function CourseDayStudioPage() {
       patchDayInState(latestDay, autoPublish);
       setActiveTab("practice");
       setSaveState("saved");
+      toast.success(
+        "Practice Files Uploaded",
+        `${fileList.length} file(s) added to Day ${selectedDay.day_number}.`
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Practice file upload failed");
+      const msg =
+        err instanceof Error ? err.message : "Practice file upload failed";
+      setError(msg);
+      toast.error("Upload failed", msg);
     } finally {
       setUploading(false);
     }
@@ -618,6 +644,15 @@ export default function CourseDayStudioPage() {
 
   const handleDeletePracticeFile = async (materialId: string) => {
     if (!selectedDay) return;
+    const file = selectedDay.materials.find((m) => m.id === materialId);
+    const ok = await confirm({
+      title: "Delete Practice File?",
+      message: `Remove "${file?.original_filename ?? "this file"}" from Day ${selectedDay.day_number}?`,
+      confirmText: "Delete File",
+      tone: "danger",
+    });
+    if (!ok.confirmed) return;
+
     setError(null);
     try {
       await api.deleteMaterial(materialId);
@@ -626,8 +661,11 @@ export default function CourseDayStudioPage() {
         materials: selectedDay.materials.filter((m) => m.id !== materialId),
       };
       patchDayInState(updatedDay);
+      toast.warning("File Deleted", file?.original_filename);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete file");
+      const msg = err instanceof Error ? err.message : "Failed to delete file";
+      setError(msg);
+      toast.error("Delete failed", msg);
     }
   };
 
@@ -723,16 +761,6 @@ export default function CourseDayStudioPage() {
             />
             Auto-publish uploads
           </label>
-
-          {course.status === "published" && (
-            <Link
-              href={`/courses/${course.slug}`}
-              className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#CBD5E1] bg-white px-3 py-1.5 text-[12.5px] font-semibold text-[#05192D] hover:bg-[#F1F5F9] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-              Student View
-            </Link>
-          )}
         </div>
       </div>
 
@@ -869,42 +897,49 @@ export default function CourseDayStudioPage() {
             {/* Primary Tabs + Fast Upload Actions */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="inline-flex rounded-lg bg-[#E8ECEF] p-1 dark:bg-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("notes")}
-                  className={`inline-flex items-center gap-1.5 rounded-[6px] px-4 py-1.5 text-[13px] font-semibold transition cursor-pointer ${
-                    activeTab === "notes"
-                      ? "bg-white text-[#05192D] shadow-sm dark:bg-[#111827] dark:text-white"
-                      : "text-[#475569] hover:text-[#05192D] dark:text-slate-300"
-                  }`}
-                >
-                  <FileText className="h-4 w-4" />
-                  Notes ({selectedDay.lessons.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("quiz")}
-                  className={`inline-flex items-center gap-1.5 rounded-[6px] px-4 py-1.5 text-[13px] font-semibold transition cursor-pointer ${
-                    activeTab === "quiz"
-                      ? "bg-white text-[#05192D] shadow-sm dark:bg-[#111827] dark:text-white"
-                      : "text-[#475569] hover:text-[#05192D] dark:text-slate-300"
-                  }`}
-                >
-                  <HelpCircle className="h-4 w-4" />
-                  Quiz ({selectedDay.quizzes.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("practice")}
-                  className={`inline-flex items-center gap-1.5 rounded-[6px] px-4 py-1.5 text-[13px] font-semibold transition cursor-pointer ${
-                    activeTab === "practice"
-                      ? "bg-white text-[#05192D] shadow-sm dark:bg-[#111827] dark:text-white"
-                      : "text-[#475569] hover:text-[#05192D] dark:text-slate-300"
-                  }`}
-                >
-                  <FileSpreadsheet className="h-4 w-4" />
-                  Practice Files ({practiceFiles.length})
-                </button>
+                {(
+                  [
+                    {
+                      key: "notes" as const,
+                      label: `Notes (${selectedDay.lessons.length})`,
+                      icon: FileText,
+                    },
+                    {
+                      key: "quiz" as const,
+                      label: `Quiz (${selectedDay.quizzes.length})`,
+                      icon: HelpCircle,
+                    },
+                    {
+                      key: "practice" as const,
+                      label: `Practice Files (${practiceFiles.length})`,
+                      icon: FileSpreadsheet,
+                    },
+                  ] as const
+                ).map(({ key, label, icon: Icon }) => {
+                  const active = activeTab === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setActiveTab(key)}
+                      className={`relative inline-flex items-center gap-1.5 rounded-[6px] px-4 py-1.5 text-[13px] font-semibold transition-colors cursor-pointer ${
+                        active
+                          ? "text-[#05192D] dark:text-white"
+                          : "text-[#475569] hover:text-[#05192D] dark:text-slate-300"
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="cm-studio-active-tab"
+                          transition={TAB_SPRING}
+                          className="absolute inset-0 rounded-[6px] bg-white shadow-sm dark:bg-[#111827]"
+                        />
+                      )}
+                      <Icon className="relative z-10 h-4 w-4" />
+                      <span className="relative z-10">{label}</span>
+                    </button>
+                  );
+                })}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">

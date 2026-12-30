@@ -6,10 +6,13 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.api.deps import require_approved_student
 from app.core.config import get_settings
+from app.core.security import hash_password
 from app.db.session import get_db
 from app.main import app
 from app.models import Base
+from app.models.auth import StaffUser, User
 
 DAY1_HANDOUT = Path(r"c:\Users\HP\Downloads\Excel Material\Excel\Day01\2_Student_Print\IOTA_DA_Excel_D01_Student_Handout.pdf")
 DAY2_QUIZ = Path(r"c:\Users\HP\Downloads\Excel Material\Excel\Day02\2_Student_Print\IOTA_DA_Excel_D02_Warmup_Quiz.pdf")
@@ -35,8 +38,16 @@ def client(tmp_path, monkeypatch):
     settings = get_settings()
     monkeypatch.setattr(settings, "upload_dir", str(tmp_path / "uploads"))
     app.dependency_overrides[get_db] = override_get_db
+    with TestingSession() as db:
+        cm = StaffUser(email="cm@test.local", full_name="CM", password_hash=hash_password("Pass#123"), role="content_manager", is_active=True)
+        stu = User(google_sub="sub-1", email="s@test.local", full_name="Student", profile_completed=True, approval_status="approved")
+        db.add_all([cm, stu])
+        db.commit()
+        db.refresh(stu)
+    app.dependency_overrides[require_approved_student] = lambda: stu
 
     with TestClient(app) as test_client:
+        assert test_client.post("/api/v1/auth/staff/login", json={"email": "cm@test.local", "password": "Pass#123", "expected_role": "content_manager"}).status_code == 200
         yield test_client
 
     app.dependency_overrides.clear()

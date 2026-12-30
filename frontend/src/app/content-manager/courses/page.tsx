@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  Filter,
   FolderKanban,
   Pencil,
   Plus,
@@ -10,35 +11,35 @@ import {
   Trash2,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import type { CourseSummaryDto } from "@/types/course";
+import type { CourseStatus, CourseSummaryDto } from "@/types/course";
 import {
   CourseModal,
   type CourseFormValues,
 } from "@/components/content-manager/course-modal";
+import { useUiFeedback } from "@/components/providers/ui-feedback-provider";
 import { Input } from "@/components/ui/input";
 
-const FILTERS = ["All", "Excel", "Sheets", "SQL", "Python"] as const;
+type StatusFilter = "all" | CourseStatus;
 
 export default function ContentManagerCoursesPage() {
+  const { toast, confirm } = useUiFeedback();
   const [courses, setCourses] = useState<CourseSummaryDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<string>("All");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editingCourse, setEditingCourse] = useState<CourseSummaryDto | null>(
     null
   );
-  const [confirmDeleteCourse, setConfirmDeleteCourse] =
-    useState<CourseSummaryDto | null>(null);
 
   const loadCourses = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const data = await api.listCourses({
-        category: filter,
+        status: statusFilter === "all" ? undefined : statusFilter,
         q: search,
       });
       setCourses(data);
@@ -47,7 +48,7 @@ export default function ContentManagerCoursesPage() {
     } finally {
       setLoading(false);
     }
-  }, [filter, search]);
+  }, [statusFilter, search]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -69,13 +70,17 @@ export default function ContentManagerCoursesPage() {
           status: payload.status,
           total_days: payload.total_days,
         });
+        toast.success("Course Updated", payload.title);
       } else {
         await api.createCourse(payload);
+        toast.success("Course Created", payload.title);
       }
       setModalOpen(false);
       await loadCourses();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save course");
+      const msg = err instanceof Error ? err.message : "Failed to save course";
+      setError(msg);
+      toast.error("Save failed", msg);
     } finally {
       setSaving(false);
     }
@@ -83,25 +88,39 @@ export default function ContentManagerCoursesPage() {
 
   const handleToggleStatus = async (course: CourseSummaryDto) => {
     setError(null);
+    const nextStatus = course.status === "published" ? "draft" : "published";
     try {
-      await api.updateCourse(course.id, {
-        status: course.status === "published" ? "draft" : "published",
-      });
+      await api.updateCourse(course.id, { status: nextStatus });
+      toast.success(
+        nextStatus === "published" ? "Course Published" : "Moved to Draft",
+        course.title
+      );
       await loadCourses();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update status");
+      const msg = err instanceof Error ? err.message : "Failed to update status";
+      setError(msg);
+      toast.error("Status update failed", msg);
     }
   };
 
-  const handleDelete = async () => {
-    if (!confirmDeleteCourse) return;
+  const handleDelete = async (course: CourseSummaryDto) => {
+    const res = await confirm({
+      title: "Delete Course?",
+      message: `Permanently delete "${course.title}" along with all its days, lessons, quizzes, and uploaded files?`,
+      confirmText: "Yes, Delete",
+      tone: "danger",
+    });
+    if (!res.confirmed) return;
+
     setError(null);
     try {
-      await api.deleteCourse(confirmDeleteCourse.id);
-      setConfirmDeleteCourse(null);
+      await api.deleteCourse(course.id);
+      toast.warning("Course Deleted", course.title);
       await loadCourses();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete course");
+      const msg = err instanceof Error ? err.message : "Failed to delete course";
+      setError(msg);
+      toast.error("Delete failed", msg);
     }
   };
 
@@ -117,8 +136,8 @@ export default function ContentManagerCoursesPage() {
             Courses Manager
           </h1>
           <p className="mt-1 text-[14px] text-[#5B6B7F] dark:text-slate-400">
-            Manage live courses in Neon PostgreSQL and open the Day-wise Content
-            Studio to bulk-upload PDFs &amp; quizzes.
+            Create and manage your courses, then open any course to upload
+            day-wise notes, quizzes, and practice files.
           </p>
         </div>
 
@@ -141,26 +160,20 @@ export default function ContentManagerCoursesPage() {
         </div>
       )}
 
-      {/* Filters & Search */}
+      {/* Status Filter Dropdown & Search */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div className="flex flex-wrap items-center gap-2">
-          {FILTERS.map((option) => {
-            const active = filter === option;
-            return (
-              <button
-                key={option}
-                type="button"
-                onClick={() => setFilter(option)}
-                className={`rounded-[6px] px-3.5 py-1.5 text-[13px] font-semibold transition-colors cursor-pointer ${
-                  active
-                    ? "bg-[#05192D] text-white dark:bg-[#03EF62] dark:text-[#05192D]"
-                    : "bg-[#E8ECEF] text-[#05192D] hover:bg-[#DCE2E8] dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                }`}
-              >
-                {option}
-              </button>
-            );
-          })}
+        <div className="relative w-full sm:w-52">
+          <Filter className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
+          <select
+            aria-label="Filter courses by status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+            className="h-9 w-full cursor-pointer rounded-[6px] border border-[#CBD5E1] bg-white pl-9 pr-8 text-[13px] font-semibold text-[#05192D] outline-none transition hover:border-[#94A3B8] focus:border-[#05192D] dark:border-slate-700 dark:bg-[#111827] dark:text-white dark:focus:border-[#03EF62]"
+          >
+            <option value="all">All Courses</option>
+            <option value="published">Published</option>
+            <option value="draft">Draft</option>
+          </select>
         </div>
 
         <div className="relative w-full sm:w-64">
@@ -245,7 +258,7 @@ export default function ContentManagerCoursesPage() {
                         className="inline-flex items-center gap-1 rounded-[5px] border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-[12px] font-semibold text-[#05192D] transition hover:bg-[#F1F5F9] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                       >
                         <FolderKanban className="h-3.5 w-3.5" />
-                        Days &amp; Files
+                        Content 
                       </Link>
                       <button
                         type="button"
@@ -260,7 +273,7 @@ export default function ContentManagerCoursesPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setConfirmDeleteCourse(course)}
+                        onClick={() => void handleDelete(course)}
                         aria-label={`Delete ${course.title}`}
                         className="flex h-8 w-8 items-center justify-center rounded-[5px] border border-[#CBD5E1] bg-white text-[#475569] transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-rose-500/10 dark:hover:text-rose-400 cursor-pointer"
                       >
@@ -282,39 +295,6 @@ export default function ContentManagerCoursesPage() {
         onClose={() => setModalOpen(false)}
         onSubmit={handleSaveCourse}
       />
-
-      {confirmDeleteCourse && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#05192D]/45 p-4 backdrop-blur-[1px]">
-          <div className="w-full max-w-sm rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-[#111827]">
-            <h3 className="font-headline text-[17px] font-bold text-[#05192D] dark:text-white">
-              Delete Course?
-            </h3>
-            <p className="mt-2 text-[13.5px] leading-relaxed text-[#5B6B7F] dark:text-slate-400">
-              Delete{" "}
-              <span className="font-semibold text-[#05192D] dark:text-white">
-                {confirmDeleteCourse.title}
-              </span>{" "}
-              and all its days, parsed lessons, quizzes, and uploaded files?
-            </p>
-            <div className="mt-5 flex justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteCourse(null)}
-                className="rounded-[6px] border border-[#CBD5E1] px-4 py-2 text-[13px] font-semibold text-[#05192D] hover:bg-[#F1F5F9] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleDelete}
-                className="rounded-[6px] bg-rose-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-rose-700 cursor-pointer"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
