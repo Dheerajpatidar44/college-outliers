@@ -28,6 +28,10 @@ declare global {
   }
 }
 
+let initializedClientId: string | null = null;
+let activeCredentialHandler: ((credential: string) => void) | null = null;
+let activeErrorHandler: ((msg: string) => void) | null = null;
+
 export function GoogleSignInButton({
   onCredential,
   onError,
@@ -39,39 +43,56 @@ export function GoogleSignInButton({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
+  const onCredentialRef = useRef(onCredential);
+  const onErrorRef = useRef(onError);
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() ?? "";
+
+  useEffect(() => {
+    onCredentialRef.current = onCredential;
+    onErrorRef.current = onError;
+    activeCredentialHandler = (cred) => onCredentialRef.current(cred);
+    activeErrorHandler = (msg) => onErrorRef.current(msg);
+  }, [onCredential, onError]);
 
   useEffect(() => {
     if (!clientId) {
       return;
     }
 
-    const initButton = () => {
+    const renderGoogleButton = () => {
       if (!window.google?.accounts?.id || !containerRef.current) return;
+
+      // Initialize Google Identity Services strictly once per client ID
+      if (initializedClientId !== clientId) {
+        window.google.accounts.id.initialize({
+          client_id: clientId,
+          callback: (response) => {
+            if (response.credential) {
+              activeCredentialHandler?.(response.credential);
+            } else {
+              activeErrorHandler?.(
+                "Google did not return a sign-in token. Please try again."
+              );
+            }
+          },
+          auto_select: false,
+        });
+        initializedClientId = clientId;
+      }
+
       containerRef.current.innerHTML = "";
-      window.google.accounts.id.initialize({
-        client_id: clientId,
-        callback: (response) => {
-          if (response.credential) {
-            onCredential(response.credential);
-          } else {
-            onError("Google did not return a sign-in token. Please try again.");
-          }
-        },
-        auto_select: false,
-      });
       window.google.accounts.id.renderButton(containerRef.current, {
         theme: "outline",
         size: "large",
         text: "continue_with",
         shape: "rectangular",
-        width: 360,
+        width: Math.min(360, containerRef.current.offsetWidth || 360),
       });
       setReady(true);
     };
 
     if (window.google?.accounts?.id) {
-      initButton();
+      renderGoogleButton();
       return;
     }
 
@@ -85,11 +106,11 @@ export function GoogleSignInButton({
       script.defer = true;
       document.head.appendChild(script);
     }
-    script.addEventListener("load", initButton);
+    script.addEventListener("load", renderGoogleButton);
     return () => {
-      script?.removeEventListener("load", initButton);
+      script?.removeEventListener("load", renderGoogleButton);
     };
-  }, [clientId, onCredential, onError]);
+  }, [clientId]);
 
   if (!clientId) {
     return (

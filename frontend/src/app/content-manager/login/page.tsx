@@ -7,7 +7,7 @@ export default function ContentManagerLoginPage() {
       badgeLabel="Content Manager"
       portalTitle="Content Manager Login"
       portalSubtitle="Sign in to upload courses, lesson notes, quizzes, and practice files."
-      redirectTo="/content-manager/courses"
+      redirectTo="/content-manager"
     />
   );
 }

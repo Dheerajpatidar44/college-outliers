@@ -7,7 +7,7 @@ export default function ProgramManagerLoginPage() {
       badgeLabel="Program Manager"
       portalTitle="Program Manager Login"
       portalSubtitle="Sign in to review student approvals, cohorts, and progress reports."
-      redirectTo="/program-manager/students"
+      redirectTo="/program-manager"
     />
   );
 }

@@ -880,7 +880,7 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
             className="flex-1 overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white p-6 dark:border-slate-800 dark:bg-[#111827] sm:p-9"
           >
             {current.item.kind === "lesson" ? (
-              <article className="mx-auto max-w-3xl space-y-6 select-none">
+              <article className="mx-auto max-w-3xl space-y-6 select-text">
                 {(() => {
                   const hasHtml = Boolean(current.item.data.content_html?.trim());
                   const duplicateHeading =
