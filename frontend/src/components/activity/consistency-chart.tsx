@@ -29,7 +29,7 @@ import type { ActivityPointDto, ActivityRange } from "@/types/auth";
 import { useApp } from "@/components/providers/app-provider";
 
 const RANGE_OPTIONS: { value: ActivityRange; label: string; subtitle: string; avgUnit: string }[] = [
-  { value: "weekly", label: "Weekly (7 Days)", subtitle: "Points earned each day over the last 7 days", avgUnit: "/ day" },
+  { value: "weekly", label: "Weekly (7 Days)", subtitle: "XP earned each day over the last 7 days", avgUnit: "/ day" },
   { value: "monthly", label: "Monthly (30 Days)", subtitle: "Daily learning momentum over the last 30 days", avgUnit: "/ day" },
   { value: "90d", label: "Last 3 Months", subtitle: "Weekly totals across the past 12 weeks", avgUnit: "/ week" },
   { value: "all", label: "All Time", subtitle: "Monthly progress across your learning journey", avgUnit: "/ month" },
@@ -55,8 +55,8 @@ function CustomChartTooltip({
         {point.date_label || point.day}
       </p>
       <p className="mt-1 font-headline text-[19px] font-bold leading-tight text-[#03EF62] tabular-nums">
-        {point.points > 0 ? `+${point.points}` : "0"}{" "}
-        <span className="text-[12px] font-semibold text-[#CBD5E1]">pts</span>
+        {point.points > 0 ? `+${point.points.toLocaleString()}` : "0"}{" "}
+        <span className="text-[12px] font-semibold text-[#CBD5E1]">XP</span>
       </p>
       <div className="mt-2 flex items-center gap-3 border-t border-white/10 pt-2 text-[11.5px] font-medium text-[#CBD5E1]">
         <span className="inline-flex items-center gap-1 tabular-nums">
@@ -121,19 +121,19 @@ export function ConsistencyChart({
   const stats = [
     {
       label: "Period Total",
-      value: `${periodPoints} pts`,
+      value: `${periodPoints.toLocaleString()} XP`,
       icon: Sparkles,
       accent: "text-[#059669] dark:text-[#03EF62]",
     },
     {
       label: range === "all" ? "Best Month" : range === "90d" ? "Best Week" : "Best Day",
-      value: bestPoints > 0 ? `${bestLabel} · ${bestPoints}` : "—",
+      value: bestPoints > 0 ? `${bestLabel} · ${bestPoints.toLocaleString()} XP` : "—",
       icon: TrendingUp,
       accent: "text-[#584BC6] dark:text-indigo-300",
     },
     {
       label: "Average",
-      value: `${avgPoints} pts ${meta.avgUnit}`,
+      value: `${avgPoints.toLocaleString()} XP ${meta.avgUnit}`,
       icon: Activity,
       accent: "text-[#05192D] dark:text-slate-200",
     },
@@ -360,7 +360,7 @@ export function ConsistencyChart({
       {/* Subtle zero-period hint */}
       {periodPoints === 0 && !fetching && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4 py-2.5 text-[12.5px] text-[#64748B] dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-400">
-          <span>No points earned in this period yet. Complete a lesson or quiz to light up your chart!</span>
+          <span>No XP earned in this period yet. Complete a lesson or quiz to light up your chart!</span>
           <Link
             href="/courses"
             className="inline-flex items-center gap-1 font-bold text-[#05192D] hover:underline dark:text-[#03EF62]"

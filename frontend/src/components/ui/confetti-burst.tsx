@@ -271,10 +271,10 @@ export function ConfettiBurst({
             </div>
             <p className="mt-3 inline-flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-[0.14em] text-[#03EF62]">
               <Sparkles className="h-3.5 w-3.5" />
-              {event.label || "Points Earned"}
+              {event.label || "XP Earned"}
             </p>
             <p className="mt-1 font-headline text-[40px] font-extrabold leading-none tracking-[-0.03em] text-white tabular-nums">
-              +{event.points} <span className="text-[20px] text-[#03EF62]">pts</span>
+              +{event.points.toLocaleString()} <span className="text-[20px] text-[#03EF62]">XP</span>
             </p>
           </div>
         </div>

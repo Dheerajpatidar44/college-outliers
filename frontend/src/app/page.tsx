@@ -166,8 +166,12 @@ export default function LandingPage() {
     <div className="min-h-screen flex flex-col bg-[#F4F6FA] text-[#15243B] antialiased">
       {/* Global Desktop & Mobile Navbar */}
       <header className="sticky top-0 z-30 bg-white border-b border-[#E5EAF1]">
-        <div className="max-w-7xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-4">
-          <BrandLogo href="/" variant="responsive" imgClassName="h-9 sm:h-10 max-w-[205px]" />
+        <div className="max-w-7xl mx-auto px-3 sm:px-4 md:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
+          <BrandLogo
+            href="/"
+            variant="full"
+            imgClassName="h-8.5 max-w-[180px] sm:h-10 sm:max-w-[205px]"
+          />
 
           <nav aria-label="Main navigation" className="hidden md:flex items-center gap-6">
             <a href="#top" className="text-[14px] font-semibold text-[#101D35]">

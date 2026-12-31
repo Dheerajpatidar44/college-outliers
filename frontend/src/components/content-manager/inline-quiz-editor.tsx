@@ -66,7 +66,7 @@ export function InlineQuizEditor({
         </div>
         <div className="space-y-1 sm:col-span-3">
           <label className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
-            Points
+            XP Reward
           </label>
           <Input
             type="number"

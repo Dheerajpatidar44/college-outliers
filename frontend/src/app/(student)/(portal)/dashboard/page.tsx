@@ -90,12 +90,12 @@ export default function DashboardPage() {
         <div className="rounded-lg border border-[#E2E8F0] bg-white p-3.5 dark:border-slate-800 dark:bg-[#111827] sm:p-5">
           <div className="flex items-center justify-between">
             <span className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#64748B] dark:text-slate-400">
-              Total Points
+              Total XP
             </span>
             <Trophy className="h-4 w-4 text-[#059669] dark:text-[#03EF62]" />
           </div>
           <p className="mt-2 font-headline text-[22px] font-bold leading-none text-[#05192D] tabular-nums dark:text-white sm:mt-2.5 sm:text-[26px]">
-            {user.points}
+            {user.points.toLocaleString()}
           </p>
           <p className="mt-2 text-[12px] font-medium text-[#5B6B7F] dark:text-slate-400">
             Total earned
@@ -229,7 +229,7 @@ export default function DashboardPage() {
 
             {recentItems.length === 0 ? (
               <p className="px-5 py-8 text-center text-[13px] text-[#64748B]">
-                No activity yet. Start your first lesson to earn points!
+                No activity yet. Start your first lesson to earn XP!
               </p>
             ) : (
               <div className="divide-y divide-[#EDF2F7] dark:divide-slate-800">
@@ -263,7 +263,7 @@ export default function DashboardPage() {
                       </div>
                     </div>
                     <span className="shrink-0 text-[12.5px] font-bold text-[#059669] tabular-nums dark:text-[#03EF62]">
-                      +{item.points} pts
+                      +{item.points.toLocaleString()} XP
                     </span>
                   </div>
                 ))}
@@ -280,7 +280,7 @@ export default function DashboardPage() {
                 Top Learners
               </h2>
               <p className="truncate text-[12px] text-[#64748B] dark:text-slate-400 sm:text-[12.5px]">
-                Weekly points ranking
+                Weekly XP ranking
               </p>
             </div>
             <Link
@@ -325,7 +325,7 @@ export default function DashboardPage() {
                     </div>
                   </div>
                   <span className="shrink-0 text-[12.5px] font-bold text-[#05192D] tabular-nums dark:text-white">
-                    {student.points} pts
+                    {student.points.toLocaleString()} XP
                   </span>
                 </div>
               ))

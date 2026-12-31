@@ -75,7 +75,7 @@ export default function FacultyStudentsPage() {
             Students &amp; Scores
           </h1>
           <p className="mt-1 text-[14px] text-[#5B6B7F] dark:text-slate-400">
-            Track lesson progress, quiz points, and class test marks across
+            Track lesson progress, quiz XP, and class test marks across
             approved learners.
           </p>
         </div>
@@ -113,8 +113,8 @@ export default function FacultyStudentsPage() {
               <tr>
                 <th className="px-5 py-3.5">Student</th>
                 <th className="px-4 py-3.5">Lessons</th>
-                <th className="px-4 py-3.5">Quiz Pts</th>
-                <th className="px-4 py-3.5">Total Pts</th>
+                <th className="px-4 py-3.5">Quiz XP</th>
+                <th className="px-4 py-3.5">Total XP</th>
                 <th className="px-4 py-3.5">Streak</th>
                 {testCols.map((t) => (
                   <th key={t.id} className="px-4 py-3.5 whitespace-nowrap">

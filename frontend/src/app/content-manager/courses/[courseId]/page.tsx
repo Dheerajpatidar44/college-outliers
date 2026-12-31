@@ -1065,7 +1065,7 @@ export default function CourseDayStudioPage() {
                                 : "text-[#059669] dark:text-[#03EF62]"
                             }`}
                           >
-                            +{lesson.points} pts
+                            +{lesson.points.toLocaleString()} XP
                           </span>
                         </button>
                         <button
@@ -1106,9 +1106,9 @@ export default function CourseDayStudioPage() {
                       </div>
                       <div className="space-y-1 sm:col-span-3">
                         <label className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
-                          <span>Points</span>
+                          <span>XP Reward</span>
                           <span className="font-bold normal-case text-[#059669] dark:text-[#03EF62] tabular-nums">
-                            +{Number.isFinite(Number(notesPoints)) ? Math.max(0, Math.round(Number(notesPoints))) : 0} pts
+                            +{(Number.isFinite(Number(notesPoints)) ? Math.max(0, Math.round(Number(notesPoints))) : 0).toLocaleString()} XP
                           </span>
                         </label>
                         <input

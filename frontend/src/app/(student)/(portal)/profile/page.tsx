@@ -119,11 +119,11 @@ export default function ProfilePage() {
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <div className="rounded-lg border border-[#E2E8F0] bg-white p-4 dark:border-slate-800 dark:bg-[#111827]">
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#64748B] dark:text-slate-400">
-            Points
+            Total XP
           </p>
           <p className="mt-1.5 flex items-center gap-1.5 font-headline text-[22px] font-bold text-[#05192D] tabular-nums dark:text-white">
             <Trophy className="h-4 w-4 text-[#059669] dark:text-[#03EF62]" />
-            {user.points}
+            {user.points.toLocaleString()}
           </p>
         </div>
         <div className="rounded-lg border border-[#E2E8F0] bg-white p-4 dark:border-slate-800 dark:bg-[#111827]">

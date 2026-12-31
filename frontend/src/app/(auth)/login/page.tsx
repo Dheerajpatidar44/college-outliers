@@ -51,39 +51,38 @@ export default function LoginPage() {
   }, []);
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#05192D] px-4 py-12">
+    <div className="relative flex h-dvh flex-col items-center justify-center overflow-hidden bg-[#05192D] px-4 py-6 sm:py-10">
       {/* Geometric Background Accents (DataCamp-style) */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 overflow-hidden"
       >
-        {/* Top-left angled violet & cyan beams */}
-        <div className="absolute -left-24 -top-24 h-72 w-80 -rotate-[22deg] bg-[#7933FF]/90" />
-        <div className="absolute -left-16 top-20 h-14 w-[420px] -rotate-[22deg] bg-[#5ED1FF]" />
-        <div className="absolute left-36 -top-12 h-32 w-24 rotate-[18deg] bg-[#0077FF]/80" />
+        {/* Top-left angled violet & cyan beams (tucked cleanly into corner on mobile so logo stays on pure navy) */}
+        <div className="absolute -left-32 -top-36 h-48 w-64 -rotate-[22deg] bg-[#7933FF]/90 sm:-left-24 sm:-top-24 sm:h-72 sm:w-80" />
+        <div className="absolute -left-24 top-2 h-9 w-[280px] -rotate-[22deg] bg-[#5ED1FF] sm:-left-16 sm:top-20 sm:h-14 sm:w-[420px]" />
+        <div className="absolute left-24 -top-16 h-24 w-20 rotate-[18deg] bg-[#0077FF]/80 sm:left-36 sm:-top-12 sm:h-32 sm:w-24" />
 
-        {/* Right cyan diagonal beam */}
-        <div className="absolute -right-28 top-1/4 h-28 w-[420px] -rotate-[24deg] bg-[#00A8F3]" />
-        <div className="absolute -right-20 top-[calc(25%+88px)] h-12 w-[360px] -rotate-[24deg] bg-[#45E3FF]/90" />
+        {/* Right cyan diagonal beam (lower on mobile, away from logo) */}
+        <div className="absolute -right-36 top-[68%] h-20 w-[300px] -rotate-[24deg] bg-[#00A8F3] sm:-right-28 sm:top-1/4 sm:h-28 sm:w-[420px]" />
+        <div className="absolute -right-28 top-[calc(68%+64px)] h-9 w-[240px] -rotate-[24deg] bg-[#45E3FF]/90 sm:-right-20 sm:top-[calc(25%+88px)] sm:h-12 sm:w-[360px]" />
 
         {/* Bottom-left overlapping circles */}
-        <div className="absolute -bottom-24 left-12 h-48 w-48 rounded-full bg-[#7933FF]/90" />
-        <div className="absolute -bottom-28 -left-10 h-52 w-52 rounded-full bg-[#00C2FF]/90" />
+        <div className="absolute -bottom-24 left-8 h-40 w-40 rounded-full bg-[#7933FF]/90 sm:left-12 sm:h-48 sm:w-48" />
+        <div className="absolute -bottom-28 -left-10 h-44 w-44 rounded-full bg-[#00C2FF]/90 sm:h-52 sm:w-52" />
       </div>
 
       {/* Centered Brand + White Popup Card */}
       <div className="relative z-10 flex w-full max-w-[440px] flex-col items-center">
-        <div className="mb-7">
+        <div className="mb-6 sm:mb-7">
           <BrandLogo
             href="/"
             variant="full"
             onDark
-            className="px-4 py-2.5 shadow-lg"
-            imgClassName="h-11 max-w-[230px]"
+            imgClassName="h-12 max-w-[260px] sm:h-14 sm:max-w-[290px]"
           />
         </div>
 
-        <div className="w-full rounded-[6px] bg-white px-7 py-9 text-center shadow-[0_24px_60px_rgba(0,0,0,0.45)] sm:px-10 sm:py-11">
+        <div className="w-full rounded-[6px] bg-white px-6 py-8 text-center shadow-[0_24px_60px_rgba(0,0,0,0.45)] sm:px-10 sm:py-11">
           <h1 className="font-headline text-[26px] font-bold tracking-[-0.02em] text-[#05192D]">
             Welcome Back!
           </h1>

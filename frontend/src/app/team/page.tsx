@@ -123,7 +123,7 @@ export default function TeamLoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen flex-col justify-between overflow-hidden bg-[#05192D] p-6 sm:p-10">
+    <div className="relative flex h-dvh flex-col justify-between overflow-hidden bg-[#05192D] p-4 sm:p-8 lg:p-10">
       {/* Subtle geometric accents matching student login theme */}
       <div
         aria-hidden="true"
@@ -139,8 +139,7 @@ export default function TeamLoginPage() {
           href="/"
           variant="responsive"
           onDark
-          className="px-3.5 py-1.5 shadow-md"
-          imgClassName="h-9 sm:h-10 max-w-[205px]"
+          imgClassName="h-9 sm:h-10 max-w-[215px]"
         />
         <span className="inline-flex items-center gap-1.5 rounded-full border border-[#03EF62]/30 bg-[#03EF62]/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.08em] text-[#03EF62]">
           <ShieldCheck className="h-3.5 w-3.5" />
@@ -152,27 +151,29 @@ export default function TeamLoginPage() {
         variants={MODAL_VARIANTS}
         initial="hidden"
         animate="visible"
-        className="relative z-10 mx-auto w-full max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-7 shadow-[0_24px_64px_rgba(0,0,0,0.35)] sm:p-8"
+        className="relative z-10 mx-auto w-full max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_24px_64px_rgba(0,0,0,0.35)] sm:p-8"
       >
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#05192D] text-[#03EF62]">
-          <Lock className="h-5 w-5" />
+        <div className="flex flex-col items-center text-center">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#05192D] text-[#03EF62]">
+            <Lock className="h-5 w-5" />
+          </div>
+
+          <h1 className="mt-3.5 font-headline text-[22px] font-bold tracking-[-0.02em] text-[#05192D] sm:text-[24px]">
+            Team Sign In
+          </h1>
+          <p className="mt-1 text-[13px] leading-relaxed text-[#5B6B7F] sm:text-[13.5px]">
+            One login for Content Managers, Program Managers &amp; Faculty. You
+            will be redirected to your portal automatically.
+          </p>
         </div>
 
-        <h1 className="mt-4 font-headline text-[24px] font-bold tracking-[-0.02em] text-[#05192D]">
-          Team Sign In
-        </h1>
-        <p className="mt-1 text-[13.5px] text-[#5B6B7F]">
-          One login for Content Managers, Program Managers &amp; Faculty. You
-          will be redirected to your portal automatically.
-        </p>
-
         {error && (
-          <div className="mt-5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[13px] font-medium text-rose-800">
+          <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[13px] font-medium text-rose-800">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        <form onSubmit={handleSubmit} className="mt-5 space-y-3.5 sm:mt-6 sm:space-y-4">
           <div className="space-y-1.5">
             <label
               htmlFor="team-email"

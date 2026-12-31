@@ -147,12 +147,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span>{user.streak}d</span>
             </div>
 
-            {/* Points Pill (display only) */}
+            {/* XP Pill (display only) */}
             <div className="inline-flex items-center gap-1 rounded-full bg-[#EDF0F7] px-2.5 py-1 text-[11.5px] font-bold text-[#05192D] dark:bg-slate-800 dark:text-white tabular-nums sm:gap-1.5 sm:px-3 sm:text-[12px]">
               <Trophy className="h-3.5 w-3.5 text-[#059669] dark:text-[#03EF62]" />
-              <span>{user.points}</span>
-              <span className="hidden text-[11px] font-medium text-[#64748B] dark:text-slate-400 sm:inline">
-                pts
+              <span>{user.points.toLocaleString()}</span>
+              <span className="text-[10.5px] font-semibold text-[#64748B] dark:text-slate-400 sm:text-[11px]">
+                XP
               </span>
             </div>
 

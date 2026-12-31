@@ -3,6 +3,7 @@ import { Manrope, Instrument_Sans, Red_Hat_Mono } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/components/providers/app-provider";
 import { UiFeedbackProvider } from "@/components/providers/ui-feedback-provider";
+import { ScrollToTop } from "@/components/layout/scroll-to-top";
 
 const manrope = Manrope({
   subsets: ["latin"],
@@ -40,6 +41,7 @@ export default function RootLayout({
         className={`${manrope.variable} ${instrumentSans.variable} ${redHatMono.variable} bg-[#f4f6fa] text-[#15243b] antialiased`}
       >
         <UiFeedbackProvider>
+          <ScrollToTop />
           <AppProvider>{children}</AppProvider>
         </UiFeedbackProvider>
       </body>

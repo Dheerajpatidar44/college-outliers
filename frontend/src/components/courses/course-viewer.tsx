@@ -199,7 +199,7 @@ function QuizPanel({
           </h2>
         </div>
         <span className="rounded-full bg-[#EDF0F7] px-3 py-1 text-[12px] font-semibold text-[#05192D] dark:bg-slate-800 dark:text-slate-200 tabular-nums">
-          {quiz.questions.length} questions · up to +{quiz.points} pts
+          {quiz.questions.length} questions · up to +{quiz.points.toLocaleString()} XP
         </span>
       </div>
 
@@ -232,8 +232,8 @@ function QuizPanel({
                 </span>
                 <span className="text-[#CBD5E1] tabular-nums">
                   {wasAlreadyDone
-                    ? "· Practice attempt (points already saved)"
-                    : `· +${graded.points_earned}/${graded.points_total} pts earned`}
+                    ? "· Practice attempt (XP already saved)"
+                    : `· +${graded.points_earned.toLocaleString()}/${graded.points_total.toLocaleString()} XP earned`}
                 </span>
               </div>
             </div>
@@ -299,12 +299,12 @@ function QuizPanel({
                     {result.is_correct ? (
                       <>
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        Correct · +{result.points_earned} pts
+                        Correct · +{result.points_earned.toLocaleString()} XP
                       </>
                     ) : (
                       <>
                         <XCircle className="h-3.5 w-3.5" />
-                        Wrong · 0 pts
+                        Wrong · 0 XP
                       </>
                     )}
                   </span>
@@ -713,13 +713,13 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
           </button>
         </div>
 
-        {/* Right: STRICTLY Points & Streak */}
+        {/* Right: STRICTLY XP & Streak */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <div className="inline-flex items-center gap-1 rounded-full bg-[#EDF0F7] px-2 py-1 text-[11.5px] font-bold text-[#05192D] dark:bg-slate-800 dark:text-white tabular-nums sm:gap-1.5 sm:px-3 sm:text-[12.5px]">
             <Trophy className="h-3.5 w-3.5 text-[#059669] dark:text-[#03EF62]" />
-            <span>{user.points}</span>
-            <span className="hidden text-[11.5px] font-medium text-[#64748B] dark:text-slate-400 sm:inline">
-              pts
+            <span>{user.points.toLocaleString()}</span>
+            <span className="text-[10.5px] font-semibold text-[#64748B] dark:text-slate-400 sm:text-[11px]">
+              XP
             </span>
           </div>
           <div className="inline-flex items-center gap-1 rounded-full bg-[#FFF3E4] px-2 py-1 text-[11.5px] font-bold text-[#9A3412] dark:bg-amber-500/15 dark:text-amber-300 tabular-nums sm:px-2.5 sm:text-[12.5px]">
@@ -913,7 +913,7 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
                                     } · Download`
                                   : `${
                                       entry.kind === "quiz" ? "Quiz" : "Handout"
-                                    } · +${entry.data.points} pts`}
+                                    } · +${entry.data.points.toLocaleString()} XP`}
                             </span>
                           </span>
                         </button>
@@ -955,7 +955,7 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
                           Day {current.day.day_number} · Lesson Notes
                         </p>
                         <span className="rounded-full bg-[#E3F9F1] px-2.5 py-0.5 text-[11.5px] font-bold text-[#053B2C] dark:bg-emerald-500/15 dark:text-[#03EF62] tabular-nums">
-                          +{current.item.data.points} pts
+                          +{current.item.data.points.toLocaleString()} XP
                         </span>
                       </div>
                       {!duplicateHeading && (

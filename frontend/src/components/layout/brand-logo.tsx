@@ -14,54 +14,126 @@ export function BrandLogo({
   className?: string;
   imgClassName?: string;
 }) {
-  const plateClass = onDark
-    ? "rounded-xl bg-white px-3 py-1.5 shadow-sm"
-    : "dark:rounded-lg dark:bg-white dark:px-2 dark:py-1";
-
   return (
     <Link
       href={href}
       aria-label="College Outliers"
       className={cn(
         "inline-flex max-w-full shrink-0 items-center rounded-md transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-teal",
-        plateClass,
         className
       )}
     >
       {variant === "short" ? (
-        <img
-          src="/shortlogo.png"
-          alt="College Outliers"
-          className={cn("h-9 w-9 shrink-0 object-contain", imgClassName)}
-        />
+        onDark ? (
+          <img
+            src="/shortlogo-dark.png"
+            alt="College Outliers"
+            className={cn("h-9 w-9 shrink-0 object-contain", imgClassName)}
+          />
+        ) : (
+          <>
+            <img
+              src="/shortlogo.png"
+              alt="College Outliers"
+              className={cn(
+                "h-9 w-9 shrink-0 object-contain dark:hidden",
+                imgClassName
+              )}
+            />
+            <img
+              src="/shortlogo-dark.png"
+              alt="College Outliers"
+              className={cn(
+                "hidden h-9 w-9 shrink-0 object-contain dark:block",
+                imgClassName
+              )}
+            />
+          </>
+        )
       ) : variant === "responsive" ? (
-        <>
-          <img
-            src="/shortlogo.png"
-            alt="College Outliers"
-            className={cn(
-              "h-9 w-9 shrink-0 object-contain sm:hidden",
-              imgClassName
-            )}
-          />
-          <img
-            src="/logo.png"
-            alt="College Outliers"
-            className={cn(
-              "hidden h-10 w-auto max-w-full object-contain sm:block",
-              imgClassName
-            )}
-          />
-        </>
-      ) : (
+        onDark ? (
+          <>
+            <img
+              src="/shortlogo-dark.png"
+              alt="College Outliers"
+              className={cn(
+                "h-9 w-9 shrink-0 object-contain sm:hidden",
+                imgClassName
+              )}
+            />
+            <img
+              src="/logo-dark.png"
+              alt="College Outliers"
+              className={cn(
+                "hidden h-10 w-auto max-w-full object-contain sm:block",
+                imgClassName
+              )}
+            />
+          </>
+        ) : (
+          <>
+            <img
+              src="/shortlogo.png"
+              alt="College Outliers"
+              className={cn(
+                "h-9 w-9 shrink-0 object-contain dark:hidden sm:hidden",
+                imgClassName
+              )}
+            />
+            <img
+              src="/shortlogo-dark.png"
+              alt="College Outliers"
+              className={cn(
+                "hidden h-9 w-9 shrink-0 object-contain dark:block sm:dark:hidden",
+                imgClassName
+              )}
+            />
+            <img
+              src="/logo.png"
+              alt="College Outliers"
+              className={cn(
+                "hidden h-10 w-auto max-w-full object-contain sm:block sm:dark:hidden",
+                imgClassName
+              )}
+            />
+            <img
+              src="/logo-dark.png"
+              alt="College Outliers"
+              className={cn(
+                "hidden h-10 w-auto max-w-full object-contain sm:dark:block",
+                imgClassName
+              )}
+            />
+          </>
+        )
+      ) : onDark ? (
         <img
-          src="/logo.png"
+          src="/logo-dark.png"
           alt="College Outliers"
           className={cn(
             "h-10 w-auto max-w-full object-contain",
             imgClassName
           )}
         />
+      ) : (
+        <>
+          <img
+            src="/logo.png"
+            alt="College Outliers"
+            className={cn(
+              "h-10 w-auto max-w-full object-contain dark:hidden",
+              imgClassName
+            )}
+          />
+          <img
+            src="/logo-dark.png"
+            alt="College Outliers"
+            className={cn(
+              "hidden h-10 w-auto max-w-full object-contain dark:block",
+              imgClassName
+            )}
+          />
+        </>
       )}
     </Link>
   );

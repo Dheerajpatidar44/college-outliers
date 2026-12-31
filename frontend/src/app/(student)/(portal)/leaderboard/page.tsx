@@ -37,9 +37,6 @@ export default function LeaderboardPage() {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#64748B] dark:text-slate-400">
-            Campus Rankings
-          </p>
           <h1 className="mt-1 font-headline text-[26px] font-bold leading-tight tracking-[-0.02em] text-[#05192D] dark:text-white sm:text-[28px]">
             Leaderboard
           </h1>
@@ -145,9 +142,9 @@ export default function LeaderboardPage() {
                       : "text-[#05192D] dark:text-white"
                   }`}
                 >
-                  {student.points}{" "}
+                  {student.points.toLocaleString()}{" "}
                   <span className="text-[12px] font-semibold opacity-75">
-                    pts
+                    XP
                   </span>
                 </p>
               </div>
@@ -192,7 +189,7 @@ export default function LeaderboardPage() {
                     </span>
                     <span className="inline-flex items-center gap-1.5 text-[13.5px] font-bold text-[#05192D] tabular-nums dark:text-white">
                       <Trophy className="h-3.5 w-3.5 text-[#059669] dark:text-[#03EF62]" />
-                      {entry.points} pts
+                      {entry.points.toLocaleString()} XP
                     </span>
                   </div>
                 </div>

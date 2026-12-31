@@ -82,14 +82,11 @@ export default function MyActivityPage() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#64748B] dark:text-slate-400">
-          Progress Tracker
-        </p>
         <h1 className="mt-1 font-headline text-[26px] font-bold leading-tight tracking-[-0.02em] text-[#05192D] dark:text-white sm:text-[28px]">
           My Activity
         </h1>
         <p className="mt-1 text-[14px] text-[#5B6B7F] dark:text-slate-400">
-          Track your daily consistency, points earned, and recent lessons.
+          Track your daily consistency, XP earned, and recent lessons.
         </p>
       </div>
 
@@ -102,15 +99,15 @@ export default function MyActivityPage() {
         <div className="rounded-lg border border-[#E2E8F0] bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
           <div className="flex items-center justify-between">
             <span className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#64748B] dark:text-slate-400">
-              Total Points
+              Total XP
             </span>
             <Trophy className="h-4 w-4 text-[#059669] dark:text-[#03EF62]" />
           </div>
           <p className="mt-2 font-headline text-[26px] font-bold leading-none text-[#05192D] tabular-nums dark:text-white">
-            {activity?.total_points ?? user.points}
+            {(activity?.total_points ?? user.points).toLocaleString()}
           </p>
           <p className="mt-1.5 text-[12px] text-[#5B6B7F] dark:text-slate-400">
-            Points earned across courses
+            XP earned across courses
           </p>
         </div>
 
@@ -237,7 +234,7 @@ export default function MyActivityPage() {
                     {item.type}
                   </span>
                   <span className="text-[13px] font-bold text-[#059669] tabular-nums dark:text-[#03EF62]">
-                    +{item.points} pts
+                    +{item.points.toLocaleString()} XP
                   </span>
                 </div>
               </div>

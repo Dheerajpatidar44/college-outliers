@@ -324,7 +324,7 @@ export default function ProgramManagerStudentsPage() {
             )}
           </div>
           <p className="mt-1 text-[13.5px] text-[#5B6B7F] dark:text-slate-400">
-            Approve accounts, inspect profiles, track points, or suspend access.
+            Approve accounts, inspect profiles, track XP, or suspend access.
           </p>
         </div>
 
@@ -412,7 +412,7 @@ export default function ProgramManagerStudentsPage() {
                 <th className="px-4 py-3.5">Student</th>
                 <th className="px-4 py-3.5">WhatsApp</th>
                 <th className="px-4 py-3.5">Status</th>
-                <th className="px-4 py-3.5">Points</th>
+                <th className="px-4 py-3.5">XP</th>
                 <th className="px-4 py-3.5">Joined</th>
                 <th className="px-4 py-3.5 text-right">Actions</th>
               </tr>
@@ -500,7 +500,7 @@ export default function ProgramManagerStudentsPage() {
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <span className="inline-flex items-center gap-1 text-[13px] font-bold text-[#05192D] tabular-nums dark:text-white">
                           <Trophy className="h-3.5 w-3.5 text-[#059669] dark:text-[#03EF62]" />
-                          {student.points}
+                          {student.points.toLocaleString()}
                         </span>
                       </td>
 
@@ -716,10 +716,10 @@ export default function ProgramManagerStudentsPage() {
                   <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-center dark:border-slate-800 dark:bg-slate-900/50">
                     <Trophy className="mx-auto h-4 w-4 text-[#059669] dark:text-[#03EF62]" />
                     <p className="mt-1 font-headline text-[18px] font-bold text-[#05192D] tabular-nums dark:text-white">
-                      {viewingStudent.points}
+                      {viewingStudent.points.toLocaleString()}
                     </p>
                     <p className="text-[11px] font-medium text-[#64748B]">
-                      Points
+                      XP
                     </p>
                   </div>
                   <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-center dark:border-slate-800 dark:bg-slate-900/50">

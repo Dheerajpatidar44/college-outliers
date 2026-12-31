@@ -651,8 +651,8 @@ def export_faculty_student_scores_csv(db: Session = Depends(get_db)) -> Streamin
         "WhatsApp",
         "Lessons Done",
         "Total Lessons",
-        "Quiz Points",
-        "Total Points",
+        "Quiz XP",
+        "Total XP",
         "Streak (Days)",
         *[t["label"] for t in data.tests],
     ]
