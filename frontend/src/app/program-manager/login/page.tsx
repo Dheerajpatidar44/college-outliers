@@ -1,13 +1,5 @@
-import { StaffLoginCard } from "@/components/auth/staff-login-card";
+import { redirect } from "next/navigation";
 
 export default function ProgramManagerLoginPage() {
-  return (
-    <StaffLoginCard
-      expectedRole="program_manager"
-      badgeLabel="Program Manager"
-      portalTitle="Program Manager Login"
-      portalSubtitle="Sign in to review student approvals, cohorts, and progress reports."
-      redirectTo="/program-manager"
-    />
-  );
+  redirect("/team");
 }

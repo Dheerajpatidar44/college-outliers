@@ -37,6 +37,7 @@ class VerifyOtpResponse(BaseModel):
 
 class CompleteProfileRequest(BaseModel):
     full_name: str = Field(min_length=2, max_length=160)
+    whatsapp_number: str | None = Field(default=None, max_length=20)
     occupation: str | None = Field(default=None, max_length=80)
     college: str | None = Field(default=None, max_length=180)
     city: str | None = Field(default=None, max_length=100)

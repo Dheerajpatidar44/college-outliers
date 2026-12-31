@@ -70,7 +70,7 @@ export function ContentManagerShell({
         roleLabel="Courses & Material Management"
         basePath="/content-manager"
         expectedRole="content_manager"
-        loginPath="/content-manager/login"
+        loginPath="/team"
         navItems={CM_NAV_ITEMS}
       >
         {children}
@@ -92,7 +92,7 @@ export function ProgramManagerShell({
         roleLabel="Cohorts & Progress Oversight"
         basePath="/program-manager"
         expectedRole="program_manager"
-        loginPath="/program-manager/login"
+        loginPath="/team"
         navItems={PM_NAV_ITEMS}
       >
         {children}

@@ -7,13 +7,11 @@ import { BACKDROP_VARIANTS, MODAL_VARIANTS } from "@/lib/motion";
 import {
   ArrowRight,
   Ban,
-  CheckCircle2,
   Clock,
   Loader2,
   LogOut,
   MessageCircle,
   RefreshCw,
-  ShieldCheck,
   XCircle,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -21,103 +19,83 @@ import { UserAvatar } from "@/components/layout/user-avatar";
 import { useApp } from "@/components/providers/app-provider";
 import { api } from "@/lib/api";
 
+function extractIndianDigits(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) {
+    return digits.slice(2);
+  }
+  return digits.slice(0, 10);
+}
+
+function getMobileValidationError(digits: string): string | null {
+  if (!digits) return null;
+  if (!/^\d+$/.test(digits)) {
+    return "Only digits (0–9) are allowed.";
+  }
+  if (!/^[6-9]/.test(digits)) {
+    return "Enter a valid WhatsApp number.";
+  }
+  if (digits.length < 10) {
+    return `Enter all 10 digits (${digits.length}/10).`;
+  }
+  if (digits.length > 10) {
+    return "WhatsApp number must be exactly 10 digits.";
+  }
+  if (new Set(digits).size === 1) {
+    return "Please enter a genuine WhatsApp number.";
+  }
+  return null;
+}
+
 export function OnboardingGateModal() {
   const router = useRouter();
   const { user, applyStudentDto, refreshStudent, logoutStudent } = useApp();
 
   const [fullName, setFullName] = useState(user.name);
-  const [whatsappNumber, setWhatsappNumber] = useState(
-    user.whatsappNumber ?? ""
+  const [mobileDigits, setMobileDigits] = useState(() =>
+    extractIndianDigits(user.whatsappNumber ?? "")
   );
-  const [otpCode, setOtpCode] = useState("");
+  const [touchedMobile, setTouchedMobile] = useState(false);
 
-  const [otpSent, setOtpSent] = useState(false);
-  const [verifiedPhone, setVerifiedPhone] = useState<string | null>(
-    user.whatsappVerified ? user.whatsappNumber : null
-  );
-  const [cooldown, setCooldown] = useState(0);
-
-  const [sendingOtp, setSendingOtp] = useState(false);
-  const [verifyingOtp, setVerifyingOtp] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
 
   useEffect(() => {
     setFullName((prev) => prev || user.name);
-    if (user.whatsappVerified && user.whatsappNumber) {
-      setWhatsappNumber(user.whatsappNumber);
-      setVerifiedPhone(user.whatsappNumber);
+    if (user.whatsappNumber) {
+      setMobileDigits((prev) => prev || extractIndianDigits(user.whatsappNumber ?? ""));
     }
-  }, [user.name, user.whatsappVerified, user.whatsappNumber]);
+  }, [user.name, user.whatsappNumber]);
 
-  useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = window.setInterval(() => {
-      setCooldown((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [cooldown]);
-
-  const handleSendOtp = async () => {
-    setError(null);
-    setInfo(null);
-    setSendingOtp(true);
-    try {
-      const res = await api.sendWhatsAppOtp(whatsappNumber.trim());
-      setWhatsappNumber(res.phone_number);
-      setOtpSent(true);
-      setCooldown(res.resend_after_seconds);
-      if (res.dev_otp) {
-        setOtpCode(res.dev_otp);
-        setInfo(
-          `Dev Mode OTP: ${res.dev_otp} (auto-filled). Click Verify OTP.`
-        );
-      } else {
-        setInfo(
-          `6-digit OTP sent to ${res.phone_number} on WhatsApp. Valid for ${res.expires_in_minutes} minutes.`
-        );
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to send OTP.");
-    } finally {
-      setSendingOtp(false);
-    }
-  };
-
-  const handleVerifyOtp = async () => {
-    setError(null);
-    setInfo(null);
-    setVerifyingOtp(true);
-    try {
-      const res = await api.verifyWhatsAppOtp(
-        whatsappNumber.trim(),
-        otpCode.trim()
-      );
-      setVerifiedPhone(res.phone_number);
-      setWhatsappNumber(res.phone_number);
-      setOtpSent(false);
-      setOtpCode("");
-      setInfo("WhatsApp number verified! Now submit to continue.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Invalid OTP.");
-    } finally {
-      setVerifyingOtp(false);
-    }
-  };
+  const trimmedName = fullName.trim();
+  const isNameValid = trimmedName.length >= 2 && /[A-Za-z]/.test(trimmedName);
+  const mobileError = getMobileValidationError(mobileDigits);
+  const isMobileValid = mobileDigits.length === 10 && !mobileError;
+  const showInlineMobileError =
+    Boolean(mobileError) && (touchedMobile || mobileDigits.length === 10 || /^[0-5]/.test(mobileDigits));
 
   const handleCompleteProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!verifiedPhone) {
-      setError("Please verify your WhatsApp number via OTP first.");
+    setTouchedMobile(true);
+    setError(null);
+
+    if (!isNameValid) {
+      setError("Please enter a valid full name.");
       return;
     }
+    if (!isMobileValid) {
+      setError(
+        mobileError || "Please enter a genuine 10-digit WhatsApp number."
+      );
+      return;
+    }
+
     setSubmitting(true);
-    setError(null);
     try {
       const dto = await api.completeStudentProfile({
-        full_name: fullName.trim(),
+        full_name: trimmedName,
+        whatsapp_number: `+91${mobileDigits}`,
         whatsapp_opt_in: true,
       });
       applyStudentDto(dto);
@@ -141,7 +119,6 @@ export function OnboardingGateModal() {
     router.replace("/login");
   };
 
-  const isPhoneVerified = Boolean(verifiedPhone);
   const isPendingStep = user.profileCompleted;
   const isRejected = user.approvalStatus === "rejected";
   const isSuspended = user.approvalStatus === "suspended";
@@ -161,6 +138,7 @@ export function OnboardingGateModal() {
           animate="visible"
           exit="exit"
           onSubmit={handleCompleteProfile}
+          noValidate
           className="w-full max-w-md space-y-5 rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-[0_24px_64px_rgba(5,25,45,0.28)] dark:border-slate-700 dark:bg-[#111827] sm:p-7"
         >
           <div className="flex items-start justify-between gap-3 border-b border-[#EDF2F7] pb-4 dark:border-slate-800">
@@ -196,17 +174,12 @@ export function OnboardingGateModal() {
             <strong className="text-[#05192D] dark:text-white">
               {user.email}
             </strong>
-            . Verify your WhatsApp once to request dashboard access.
+            . Enter your name and WhatsApp number to request dashboard access.
           </p>
 
           {error && (
             <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[12.5px] font-medium text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
               {error}
-            </div>
-          )}
-          {info && (
-            <div className="rounded-lg border border-emerald-200 bg-[#E3F9F1] px-3.5 py-2.5 text-[12.5px] font-medium text-[#053B2C] dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
-              {info}
             </div>
           )}
 
@@ -218,93 +191,66 @@ export function OnboardingGateModal() {
             <Input
               required
               minLength={2}
+              maxLength={120}
               value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
+              onChange={(e) => {
+                setFullName(e.target.value);
+                if (error) setError(null);
+              }}
               placeholder="Enter your full name"
             />
           </div>
 
-          {/* Compulsory Field 2: WhatsApp Number + OTP */}
-          <div className="space-y-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4 dark:border-slate-700 dark:bg-slate-900/50">
-            <div className="flex items-center justify-between gap-2">
-              <label className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#05192D] dark:text-slate-200">
-                <MessageCircle className="h-4 w-4 text-[#059669] dark:text-[#03EF62]" />
-                WhatsApp Number <span className="text-rose-500">*</span>
-              </label>
-              {isPhoneVerified && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#E3F9F1] px-2.5 py-0.5 text-[11px] font-bold text-[#053B2C] dark:bg-emerald-500/20 dark:text-[#03EF62]">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Verified
-                </span>
-              )}
-            </div>
+          {/* Compulsory Field 2: 10-digit Genuine WhatsApp Number (No OTP) */}
+          <div className="space-y-1.5">
+            <label className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#05192D] dark:text-slate-200">
+              <MessageCircle className="h-3.5 w-3.5 text-[#059669] dark:text-[#03EF62]" />
+              WhatsApp Number <span className="text-rose-500">*</span>
+            </label>
 
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Input
+            <div className="flex items-center overflow-hidden rounded-[6px] border border-[#CBD5E1] bg-white transition focus-within:border-[#05192D] focus-within:ring-2 focus-within:ring-[#05192D]/10 dark:border-slate-700 dark:bg-slate-900 dark:focus-within:border-[#03EF62]">
+              <span className="flex h-10 shrink-0 items-center border-r border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] font-bold text-[#05192D] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                +91
+              </span>
+              <input
                 type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                maxLength={10}
                 required
-                disabled={isPhoneVerified}
-                value={whatsappNumber}
-                onChange={(e) => setWhatsappNumber(e.target.value)}
-                placeholder="+91 9876543210"
-                className="flex-1"
+                value={mobileDigits}
+                onChange={(e) => {
+                  const onlyDigits = e.target.value.replace(/\D/g, "").slice(0, 10);
+                  setMobileDigits(onlyDigits);
+                  if (error) setError(null);
+                }}
+                onPaste={(e) => {
+                  e.preventDefault();
+                  const pasted = e.clipboardData.getData("text");
+                  setMobileDigits(extractIndianDigits(pasted));
+                  setTouchedMobile(true);
+                  if (error) setError(null);
+                }}
+                onBlur={() => setTouchedMobile(true)}
+                placeholder="9876543210"
+                className="h-10 w-full bg-transparent px-3 text-[14px] font-medium tracking-[0.04em] text-[#05192D] tabular-nums outline-none placeholder:text-[#94A3B8] dark:text-white"
               />
-              {!isPhoneVerified && (
-                <button
-                  type="button"
-                  disabled={
-                    sendingOtp ||
-                    cooldown > 0 ||
-                    whatsappNumber.trim().length < 10
-                  }
-                  onClick={() => void handleSendOtp()}
-                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-[#05192D] px-4 py-2 text-[12.5px] font-bold text-white transition hover:bg-[#0D2B4A] disabled:opacity-50 dark:bg-[#03EF62] dark:text-[#05192D] cursor-pointer"
-                >
-                  {sendingOtp && (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  )}
-                  {cooldown > 0
-                    ? `${cooldown}s`
-                    : otpSent
-                      ? "Resend"
-                      : "Send OTP"}
-                </button>
-              )}
             </div>
 
-            {otpSent && !isPhoneVerified && (
-              <div className="flex flex-col gap-2 pt-1 sm:flex-row">
-                <Input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  value={otpCode}
-                  onChange={(e) =>
-                    setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))
-                  }
-                  placeholder="6-digit OTP"
-                  className="flex-1 tracking-[0.2em]"
-                />
-                <button
-                  type="button"
-                  disabled={verifyingOtp || otpCode.length !== 6}
-                  onClick={() => void handleVerifyOtp()}
-                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-[#03EF62] px-4 py-2 text-[12.5px] font-bold text-[#05192D] transition hover:bg-[#02D958] disabled:opacity-50 cursor-pointer"
-                >
-                  {verifyingOtp ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <ShieldCheck className="h-4 w-4" />
-                  )}
-                  Verify OTP
-                </button>
-              </div>
+            {showInlineMobileError ? (
+              <p className="text-[11.5px] font-medium text-rose-600 dark:text-rose-400">
+                {mobileError}
+              </p>
+            ) : (
+              <p className="text-[11.5px] text-[#64748B] dark:text-slate-400">
+                Enter your active 10-digit WhatsApp number.
+              </p>
             )}
           </div>
 
           <button
             type="submit"
-            disabled={!isPhoneVerified || submitting}
+            disabled={!isNameValid || !isMobileValid || submitting}
             className="inline-flex w-full items-center justify-center gap-2 rounded-[6px] bg-[#03EF62] px-5 py-2.5 text-[13.5px] font-bold text-[#05192D] transition hover:bg-[#02D958] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
           >
             {submitting ? (

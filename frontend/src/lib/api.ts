@@ -391,10 +391,11 @@ export const api = {
 
   completeStudentProfile: (payload: {
     full_name: string;
+    whatsapp_number: string;
     occupation?: string;
     college?: string;
     city?: string;
-    whatsapp_opt_in: boolean;
+    whatsapp_opt_in?: boolean;
   }) =>
     request<StudentMeDto>("/auth/student/complete-profile", {
       method: "POST",

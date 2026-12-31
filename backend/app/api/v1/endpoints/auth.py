@@ -248,20 +248,76 @@ def verify_student_whatsapp_otp(
     )
 
 
+def _validate_genuine_indian_mobile(raw: str) -> str:
+    """Accept ONLY a genuine 10-digit Indian mobile number (with optional +91/91 prefix)."""
+    import re
+
+    value = raw.strip()
+    if not value:
+        raise AppError("Please enter your 10-digit mobile number.", status_code=400, code="INVALID_PHONE")
+    if re.search(r"[^0-9+\s-]", value):
+        raise AppError(
+            "Mobile number can contain digits only (no letters or symbols).",
+            status_code=400,
+            code="INVALID_PHONE",
+        )
+    digits = re.sub(r"[\s-]", "", value)
+    if digits.startswith("+91"):
+        digits = digits[3:]
+    elif digits.startswith("91") and len(digits) == 12:
+        digits = digits[2:]
+    if digits.startswith("+") or not digits.isdigit() or len(digits) != 10:
+        raise AppError(
+            "Enter an exact 10-digit mobile number (not 9 or 11 digits).",
+            status_code=400,
+            code="INVALID_PHONE",
+        )
+    if digits[0] not in "6789":
+        raise AppError(
+            "Enter a valid mobile number.",
+            status_code=400,
+            code="INVALID_PHONE",
+        )
+    if len(set(digits)) == 1:
+        raise AppError(
+            "Please enter a genuine mobile number.",
+            status_code=400,
+            code="INVALID_PHONE",
+        )
+    return f"+91{digits}"
+
+
 @router.post("/student/complete-profile", response_model=StudentMeOut)
 def complete_student_profile(
     payload: CompleteProfileRequest,
     student: User = Depends(get_current_student),
     db: Session = Depends(get_db),
 ) -> StudentMeOut:
-    if not student.whatsapp_number or student.whatsapp_verified_at is None:
+    import re
+
+    clean_name = payload.full_name.strip()
+    if len(clean_name) < 2 or not re.search(r"[A-Za-z]", clean_name):
         raise AppError(
-            "Please verify your WhatsApp number with OTP before submitting your profile.",
+            "Please enter a valid full name.",
             status_code=400,
-            code="WHATSAPP_NOT_VERIFIED",
+            code="INVALID_NAME",
         )
 
-    student.full_name = payload.full_name.strip()
+    raw_phone = payload.whatsapp_number or student.whatsapp_number or ""
+    phone = _validate_genuine_indian_mobile(raw_phone)
+
+    other = db.scalar(
+        select(User).where(User.whatsapp_number == phone, User.id != student.id)
+    )
+    if other is not None:
+        raise ConflictError(
+            "This mobile number is already linked to another student account."
+        )
+
+    if student.whatsapp_number != phone:
+        student.whatsapp_verified_at = None
+    student.whatsapp_number = phone
+    student.full_name = clean_name
     if payload.occupation is not None:
         student.occupation = payload.occupation.strip() or None
     if payload.college is not None:
