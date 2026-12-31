@@ -33,34 +33,134 @@ export interface CelebrationEvent {
   label?: string;
 }
 
+const SOUND_URL = "/sounds/partypopsfx.mp3";
+
+let sharedAudioCtx: AudioContext | null = null;
+let decodedBuffer: AudioBuffer | null = null;
+let loadingBufferPromise: Promise<void> | null = null;
+let fallbackAudio: HTMLAudioElement | null = null;
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  if (!sharedAudioCtx) {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    if (AudioCtx) {
+      sharedAudioCtx = new AudioCtx();
+    }
+  }
+  return sharedAudioCtx;
+}
+
+export function preloadPartyPopSound(): void {
+  if (typeof window === "undefined") return;
+
+  if (!fallbackAudio) {
+    const el = new Audio(SOUND_URL);
+    el.preload = "auto";
+    el.volume = 0.9;
+    el.load();
+    fallbackAudio = el;
+  }
+
+  const ctx = getAudioContext();
+  if (!ctx || decodedBuffer || loadingBufferPromise) return;
+
+  loadingBufferPromise = fetch(SOUND_URL)
+    .then((res) => (res.ok ? res.arrayBuffer() : null))
+    .then((arr) => (arr ? ctx.decodeAudioData(arr) : null))
+    .then((buf) => {
+      if (buf) decodedBuffer = buf;
+    })
+    .catch(() => {
+      // Fallback HTMLAudioElement will handle playback
+    })
+    .finally(() => {
+      loadingBufferPromise = null;
+    });
+}
+
+export function unlockPartyPopAudio(): void {
+  if (typeof window === "undefined") return;
+  preloadPartyPopSound();
+  const ctx = getAudioContext();
+  if (ctx && ctx.state === "suspended") {
+    ctx.resume().catch(() => {});
+  }
+}
+
+export function playPartyPopSound(): void {
+  if (typeof window === "undefined") return;
+  const ctx = getAudioContext();
+
+  // Primary: zero-latency pre-decoded Web Audio buffer
+  if (ctx && decodedBuffer) {
+    if (ctx.state === "suspended") {
+      ctx.resume().catch(() => {});
+    }
+    try {
+      const source = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      gain.gain.value = 0.9;
+      source.buffer = decodedBuffer;
+      source.connect(gain);
+      gain.connect(ctx.destination);
+      source.start(0);
+      return;
+    } catch {
+      // Fall through to HTMLAudioElement fallback
+    }
+  }
+
+  // Fallback: direct HTMLAudioElement playback inside click gesture
+  try {
+    if (!fallbackAudio) {
+      const el = new Audio(SOUND_URL);
+      el.volume = 0.9;
+      fallbackAudio = el;
+    } else {
+      fallbackAudio.currentTime = 0;
+    }
+    fallbackAudio.play().catch(() => {
+      // Create a fresh element if browser rejected reused instance
+      const fresh = new Audio(SOUND_URL);
+      fresh.volume = 0.9;
+      fresh.play().catch(() => {});
+    });
+  } catch {
+    // Ignore autoplay errors silently
+  }
+  preloadPartyPopSound();
+}
+
 export function ConfettiBurst({
   event,
 }: {
   event: CelebrationEvent | null;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
   const [visible, setVisible] = useState(false);
 
-  // Preload SFX so it fires at 0ms right alongside the confetti pop
+  // Preload SFX & unlock audio on the very first user click anywhere
   useEffect(() => {
-    const audio = new Audio("/sounds/partypopsfx.mp3");
-    audio.preload = "auto";
-    audio.volume = 0.85;
-    audioRef.current = audio;
+    preloadPartyPopSound();
+    const onFirstGesture = () => {
+      unlockPartyPopAudio();
+    };
+    window.addEventListener("pointerdown", onFirstGesture, {
+      once: true,
+      passive: true,
+    });
+    return () => {
+      window.removeEventListener("pointerdown", onFirstGesture);
+    };
   }, []);
 
   useEffect(() => {
     if (!event || event.id <= 0) return;
     setVisible(true);
-
-    const audio = audioRef.current;
-    if (audio) {
-      audio.currentTime = 0;
-      audio.play().catch(() => {
-        // Ignore browser autoplay restrictions silently
-      });
-    }
 
     const hideTimer = window.setTimeout(() => {
       setVisible(false);

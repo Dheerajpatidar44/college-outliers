@@ -3,7 +3,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useUiFeedback } from "@/components/providers/ui-feedback-provider";
-import { ConfettiBurst, type CelebrationEvent } from "@/components/ui/confetti-burst";
+import {
+  ConfettiBurst,
+  playPartyPopSound,
+  type CelebrationEvent,
+} from "@/components/ui/confetti-burst";
 import type { StudentMeDto } from "@/types/auth";
 import type { UserState } from "@/types";
 
@@ -86,6 +90,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [celebration, setCelebration] = useState<CelebrationEvent | null>(null);
 
   const celebrate = useCallback((points: number, label?: string) => {
+    // Fire sound synchronously inside the user gesture (0ms latency!)
+    playPartyPopSound();
     setCelebration((prev) => ({
       id: (prev?.id ?? 0) + 1,
       points,

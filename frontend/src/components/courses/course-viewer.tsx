@@ -35,6 +35,7 @@ import type {
   StudentQuizSubmitResponse,
 } from "@/types/course";
 import { useApp } from "@/components/providers/app-provider";
+import { unlockPartyPopAudio } from "@/components/ui/confetti-burst";
 
 type ViewerItem =
   | { kind: "lesson"; data: LessonDto }
@@ -142,6 +143,7 @@ function QuizPanel({
 
   const handleSubmit = async () => {
     if (!isReady) return;
+    unlockPartyPopAudio();
     setSubmitting(true);
     setSubmitError(null);
     const alreadyDoneBefore = isCompleted;
