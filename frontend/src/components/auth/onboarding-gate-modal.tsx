@@ -232,7 +232,7 @@ export function OnboardingGateModal() {
                   if (error) setError(null);
                 }}
                 onBlur={() => setTouchedMobile(true)}
-                placeholder="9876543210"
+                placeholder="Enter your WhatsApp number"
                 className="h-10 w-full bg-transparent px-3 text-[14px] font-medium tracking-[0.04em] text-[#05192D] tabular-nums outline-none placeholder:text-[#94A3B8] dark:text-white"
               />
             </div>
