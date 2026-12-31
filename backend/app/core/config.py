@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     staff_seed_cm_email: str = ""
     staff_seed_cm_password: str = ""
     staff_seed_cm_name: str = "Content Manager"
+    staff_seed_faculty_email: str = ""
+    staff_seed_faculty_password: str = ""
+    staff_seed_faculty_name: str = "Faculty"
 
     @field_validator("database_url", mode="before")
     @classmethod

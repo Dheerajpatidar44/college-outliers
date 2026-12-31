@@ -96,8 +96,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-[#F5F7FA] text-[#05192D] font-body dark:bg-[#0B0F19] dark:text-slate-100">
       {/* Desktop Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-[#111827] md:flex">
-        <div className="flex h-16 items-center border-b border-[#E2E8F0] px-5 dark:border-slate-800">
-          <BrandLogo href="/" />
+        <div className="flex h-16 items-center overflow-hidden border-b border-[#E2E8F0] px-4 dark:border-slate-800">
+          <BrandLogo href="/" imgClassName="h-auto max-h-10 max-w-[196px]" />
         </div>
 
         <nav className="flex-1 space-y-1 p-3.5">
@@ -125,10 +125,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Content Area */}
       <div className="flex min-h-screen flex-col md:pl-60">
         {/* Topbar */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-[#E2E8F0] bg-white/95 px-4 backdrop-blur-md dark:border-slate-800 dark:bg-[#111827]/95 md:px-8">
-          <div className="flex items-center gap-3">
-            <div className="md:hidden">
-              <BrandLogo href="/" />
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white/95 px-3 backdrop-blur-md dark:border-slate-800 dark:bg-[#111827]/95 sm:h-16 sm:gap-4 sm:px-4 md:px-8">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <div className="hidden sm:block md:hidden">
+              <BrandLogo href="/" variant="full" imgClassName="h-9 max-w-[180px]" />
+            </div>
+            <div className="sm:hidden">
+              <BrandLogo href="/" variant="short" imgClassName="h-9 w-9" />
             </div>
             <div className="hidden items-center gap-2.5 md:flex">
               <span className="font-headline text-[15px] font-bold tracking-[-0.015em] text-[#05192D] dark:text-white">
@@ -137,15 +140,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
             {/* Streak Pill (display only) */}
-            <div className="inline-flex items-center gap-1 rounded-full bg-[#FFF3E4] px-2.5 py-1 text-[12px] font-bold text-[#9A3412] dark:bg-amber-500/15 dark:text-amber-300 tabular-nums">
+            <div className="inline-flex items-center gap-1 rounded-full bg-[#FFF3E4] px-2 py-1 text-[11.5px] font-bold text-[#9A3412] dark:bg-amber-500/15 dark:text-amber-300 tabular-nums sm:px-2.5 sm:text-[12px]">
               <Flame className="h-3.5 w-3.5 fill-current" />
               <span>{user.streak}d</span>
             </div>
 
             {/* Points Pill (display only) */}
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EDF0F7] px-3 py-1 text-[12px] font-bold text-[#05192D] dark:bg-slate-800 dark:text-white tabular-nums">
+            <div className="inline-flex items-center gap-1 rounded-full bg-[#EDF0F7] px-2.5 py-1 text-[11.5px] font-bold text-[#05192D] dark:bg-slate-800 dark:text-white tabular-nums sm:gap-1.5 sm:px-3 sm:text-[12px]">
               <Trophy className="h-3.5 w-3.5 text-[#059669] dark:text-[#03EF62]" />
               <span>{user.points}</span>
               <span className="hidden text-[11px] font-medium text-[#64748B] dark:text-slate-400 sm:inline">
@@ -158,7 +161,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={toggleDarkMode}
               aria-label="Toggle dark mode"
-              className="flex h-9 w-9 items-center justify-center rounded-[6px] border border-[#E2E8F0] bg-white text-[#475569] transition hover:bg-[#F1F5F9] hover:text-[#05192D] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white cursor-pointer"
+              className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-[#E2E8F0] bg-white text-[#475569] transition hover:bg-[#F1F5F9] hover:text-[#05192D] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white sm:h-9 sm:w-9 cursor-pointer"
             >
               {user.darkMode ? (
                 <Sun className="h-4 w-4" />
@@ -167,12 +170,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </button>
 
-            {/* Profile Avatar + First Name (hover dropdown, no background box) */}
+            {/* Profile Avatar + First Name (hover on mouse, clean tap on mobile) */}
             <div
               ref={menuRef}
               className="relative"
-              onMouseEnter={() => setMenuOpen(true)}
-              onMouseLeave={() => setMenuOpen(false)}
+              onPointerEnter={(e) => {
+                if (e.pointerType === "mouse") setMenuOpen(true);
+              }}
+              onPointerLeave={(e) => {
+                if (e.pointerType === "mouse") setMenuOpen(false);
+              }}
             >
               <button
                 type="button"
@@ -244,7 +251,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-6 md:px-8 md:pb-12 md:pt-8">
+        <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 overflow-x-hidden px-3.5 pb-24 pt-5 sm:px-4 sm:pt-6 md:px-8 md:pb-12 md:pt-8">
           {isLocked ? (
             <div
               aria-hidden="true"
@@ -280,7 +287,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <AnimatePresence>{isLocked && <OnboardingGateModal />}</AnimatePresence>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-[#E2E8F0] bg-white/95 px-2 py-2 backdrop-blur-md dark:border-slate-800 dark:bg-[#111827]/95 md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-[#E2E8F0] bg-white/95 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-md dark:border-slate-800 dark:bg-[#111827]/95 md:hidden">
         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
           const active = isActive(href);
           return (

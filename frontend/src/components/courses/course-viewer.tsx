@@ -15,6 +15,7 @@ import {
   Flame,
   HelpCircle,
   Lightbulb,
+  Lock,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -34,13 +35,17 @@ import type {
   StudentQuizSavedAttemptDto,
   StudentQuizSubmitResponse,
 } from "@/types/course";
+import type { StudentTestSummaryDto } from "@/types/class-test";
 import { useApp } from "@/components/providers/app-provider";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { unlockPartyPopAudio } from "@/components/ui/confetti-burst";
+import { ClassTestPanel } from "@/components/courses/class-test-panel";
 
 type ViewerItem =
   | { kind: "lesson"; data: LessonDto }
   | { kind: "quiz"; data: StudentQuizDto }
-  | { kind: "practice"; id: string; title: string; files: CourseMaterial[] };
+  | { kind: "practice"; id: string; title: string; files: CourseMaterial[] }
+  | { kind: "class_test"; data: StudentTestSummaryDto };
 
 interface FlatEntry {
   day: StudentDayDto;
@@ -64,6 +69,11 @@ function getDayEntries(day: StudentDayDto): ViewerItem[] {
       files: day.materials,
     });
   }
+  if (day.class_tests && day.class_tests.length > 0) {
+    for (const test of day.class_tests) {
+      entries.push({ kind: "class_test", data: test });
+    }
+  }
   return entries;
 }
 
@@ -81,6 +91,7 @@ function getSidebarItemLabel(
 ): string {
   if (entry.kind === "practice") return entry.title;
   if (entry.kind === "quiz") return entry.data.title;
+  if (entry.kind === "class_test") return `${entry.data.title} (${entry.data.set_label})`;
   if (
     day.lessons.length === 1 ||
     normalizeTitle(entry.data.title) === normalizeTitle(day.title)
@@ -529,6 +540,17 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
     }
     return initial;
   });
+  const [testSummaries, setTestSummaries] = useState<
+    Record<string, StudentTestSummaryDto>
+  >(() => {
+    const initial: Record<string, StudentTestSummaryDto> = {};
+    for (const day of course.days) {
+      for (const t of day.class_tests ?? []) {
+        initial[t.id] = t;
+      }
+    }
+    return initial;
+  });
   const contentScrollRef = useRef<HTMLDivElement>(null);
   const advanceTimerRef = useRef<number | null>(null);
 
@@ -592,7 +614,9 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
 
   const hasPrev = currentIndex > 0;
   const hasNext = currentIndex < flatItems.length - 1;
-  const completableItems = flatItems.filter((f) => f.item.kind !== "practice");
+  const completableItems = flatItems.filter(
+    (f) => f.item.kind !== "practice" && f.item.kind !== "class_test"
+  );
 
   const jumpToId = (id: string) => {
     if (advanceTimerRef.current) window.clearTimeout(advanceTimerRef.current);
@@ -606,7 +630,7 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
 
   if (flatItems.length === 0) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-3 bg-[#F5F7FA] p-6 text-center dark:bg-[#0B0F19]">
+      <div className="flex h-dvh flex-col items-center justify-center gap-3 bg-[#F5F7FA] p-6 text-center dark:bg-[#0B0F19]">
         <h1 className="font-headline text-[22px] font-bold text-[#05192D] dark:text-white">
           {course.title}
         </h1>
@@ -629,17 +653,15 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
   const isCurrentCompleted = completedIds.includes(currentEntryId);
 
   return (
-    <div className="flex h-screen flex-col bg-[#F5F7FA] text-[#05192D] dark:bg-[#0B0F19] dark:text-slate-100">
+    <div className="flex h-dvh flex-col bg-white text-[#05192D] dark:bg-[#111827] dark:text-slate-100 lg:bg-[#F5F7FA] lg:dark:bg-[#0B0F19]">
       {/* Top Bar */}
-      <header className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[#E2E8F0] bg-white px-4 dark:border-slate-800 dark:bg-[#111827] sm:px-5">
+      <header className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white px-3 dark:border-slate-800 dark:bg-[#111827] sm:gap-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-2 text-[13px]">
-          <Link
+          <BrandLogo
             href="/courses"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#05192D] text-[#03EF62]"
-            aria-label="College Outliers Courses"
-          >
-            <Zap className="h-3.5 w-3.5 fill-current" />
-          </Link>
+            variant="short"
+            imgClassName="h-9 w-9"
+          />
           <div className="hidden min-w-0 items-center gap-1.5 sm:flex">
             <Link
               href="/dashboard"
@@ -659,7 +681,6 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
               {course.title}
             </span>
           </div>
-          <span className="truncate font-bold sm:hidden">{course.title}</span>
         </div>
 
         {/* Center Outline Controls */}
@@ -693,15 +714,15 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
         </div>
 
         {/* Right: STRICTLY Points & Streak */}
-        <div className="flex shrink-0 items-center gap-2">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EDF0F7] px-3 py-1 text-[12.5px] font-bold text-[#05192D] dark:bg-slate-800 dark:text-white tabular-nums">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="inline-flex items-center gap-1 rounded-full bg-[#EDF0F7] px-2 py-1 text-[11.5px] font-bold text-[#05192D] dark:bg-slate-800 dark:text-white tabular-nums sm:gap-1.5 sm:px-3 sm:text-[12.5px]">
             <Trophy className="h-3.5 w-3.5 text-[#059669] dark:text-[#03EF62]" />
             <span>{user.points}</span>
             <span className="hidden text-[11.5px] font-medium text-[#64748B] dark:text-slate-400 sm:inline">
               pts
             </span>
           </div>
-          <div className="inline-flex items-center gap-1 rounded-full bg-[#FFF3E4] px-2.5 py-1 text-[12.5px] font-bold text-[#9A3412] dark:bg-amber-500/15 dark:text-amber-300 tabular-nums">
+          <div className="inline-flex items-center gap-1 rounded-full bg-[#FFF3E4] px-2 py-1 text-[11.5px] font-bold text-[#9A3412] dark:bg-amber-500/15 dark:text-amber-300 tabular-nums sm:px-2.5 sm:text-[12.5px]">
             <Flame className="h-3.5 w-3.5 fill-current" />
             <span>{user.streak}d</span>
           </div>
@@ -753,7 +774,17 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
                     const active = entryId === currentEntryId;
                     const done =
                       entry.kind !== "practice" &&
+                      entry.kind !== "class_test" &&
                       completedIds.includes(entryId);
+                    const testMeta =
+                      entry.kind === "class_test"
+                        ? testSummaries[entry.data.id] ?? entry.data
+                        : null;
+                    const testDone =
+                      testMeta !== null &&
+                      (testMeta.attempt_status === "submitted" ||
+                        testMeta.attempt_status === "auto_submitted" ||
+                        testMeta.attempt_status === "graded");
                     return (
                       <button
                         key={entryId}
@@ -766,8 +797,10 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
                         }`}
                       >
                         <span className="flex min-w-0 items-center gap-2">
-                          {done ? (
+                          {done || testDone ? (
                             <CheckCircle2 className="h-4 w-4 shrink-0 text-[#059669] dark:text-[#03EF62]" />
+                          ) : entry.kind === "class_test" ? (
+                            <Lock className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                           ) : entry.kind === "quiz" ? (
                             <HelpCircle className="h-4 w-4 shrink-0 text-[#584BC6]" />
                           ) : entry.kind === "practice" ? (
@@ -791,7 +824,7 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
       </AnimatePresence>
 
       {/* Main 2-Column Content */}
-      <main className="mx-auto flex min-h-0 w-full max-w-[1360px] flex-1 gap-5 overflow-hidden px-4 py-3.5 sm:px-6">
+      <main className="mx-auto flex min-h-0 w-full max-w-[1360px] flex-1 overflow-hidden p-0 lg:gap-5 lg:px-6 lg:py-3.5">
         {panelOpen && (
           <aside className="hidden w-[290px] shrink-0 flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-[#111827] lg:flex">
             <div className="flex items-center justify-between border-b border-[#EDF2F7] px-4 py-3 dark:border-slate-800">
@@ -825,7 +858,17 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
                       const active = entryId === currentEntryId;
                       const done =
                         entry.kind !== "practice" &&
+                        entry.kind !== "class_test" &&
                         completedIds.includes(entryId);
+                      const testMeta =
+                        entry.kind === "class_test"
+                          ? testSummaries[entry.data.id] ?? entry.data
+                          : null;
+                      const testDone =
+                        testMeta !== null &&
+                        (testMeta.attempt_status === "submitted" ||
+                          testMeta.attempt_status === "auto_submitted" ||
+                          testMeta.attempt_status === "graded");
                       return (
                         <button
                           key={entryId}
@@ -841,8 +884,10 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
                             <span className="absolute bottom-2 left-0 top-2 w-[3px] rounded-full bg-[#2563EB] dark:bg-[#03EF62]" />
                           )}
                           <span className="mt-0.5 shrink-0">
-                            {done ? (
+                            {done || testDone ? (
                               <CheckCircle2 className="h-4 w-4 text-[#059669] dark:text-[#03EF62]" />
+                            ) : entry.kind === "class_test" ? (
+                              <Lock className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                             ) : entry.kind === "quiz" ? (
                               <HelpCircle className="h-4 w-4 text-[#584BC6]" />
                             ) : entry.kind === "practice" ? (
@@ -856,13 +901,19 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
                               {getSidebarItemLabel(day, entry)}
                             </span>
                             <span className="text-[11px] text-[#475569] dark:text-slate-400">
-                              {entry.kind === "practice"
-                                ? `${entry.files.length} ${
-                                    entry.files.length === 1 ? "file" : "files"
-                                  } · Download`
-                                : `${
-                                    entry.kind === "quiz" ? "Quiz" : "Handout"
-                                  } · +${entry.data.points} pts`}
+                              {entry.kind === "class_test"
+                                ? testDone
+                                  ? `Submitted · ${entry.data.max_marks} marks`
+                                  : testMeta?.is_unlocked
+                                    ? `In progress · ${entry.data.duration_minutes}m`
+                                    : `Locked · ${entry.data.duration_minutes}m · ${entry.data.max_marks}m`
+                                : entry.kind === "practice"
+                                  ? `${entry.files.length} ${
+                                      entry.files.length === 1 ? "file" : "files"
+                                    } · Download`
+                                  : `${
+                                      entry.kind === "quiz" ? "Quiz" : "Handout"
+                                    } · +${entry.data.points} pts`}
                             </span>
                           </span>
                         </button>
@@ -879,7 +930,7 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
           <div
             ref={contentScrollRef}
             onScroll={handleContentScroll}
-            className="flex-1 overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white p-6 dark:border-slate-800 dark:bg-[#111827] sm:p-9"
+            className="flex-1 overflow-y-auto bg-white px-4 py-5 dark:bg-[#111827] sm:px-6 sm:py-6 lg:rounded-xl lg:border lg:border-[#E2E8F0] lg:p-9 lg:dark:border-slate-800"
           >
             {current.item.kind === "lesson" ? (
               <article className="mx-auto max-w-3xl space-y-6 select-text">
@@ -1008,6 +1059,18 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
                 day={current.day}
                 files={current.item.files}
               />
+            ) : current.item.kind === "class_test" ? (
+              <ClassTestPanel
+                key={current.item.data.id}
+                summary={testSummaries[current.item.data.id] ?? current.item.data}
+                dayNumber={current.day.day_number}
+                onStatusChange={(updated) =>
+                  setTestSummaries((prev) => ({
+                    ...prev,
+                    [updated.id]: updated,
+                  }))
+                }
+              />
             ) : (
               <QuizPanel
                 key={current.item.data.id}
@@ -1050,7 +1113,7 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
           </div>
 
           {/* Bottom Bar */}
-          <div className="mt-3 flex shrink-0 items-center justify-between gap-3">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#E2E8F0] bg-white px-4 pt-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] dark:border-slate-800 dark:bg-[#111827] lg:mt-3 lg:border-t-0 lg:bg-transparent lg:p-0 lg:dark:bg-transparent">
             <button
               type="button"
               onClick={() => setPanelOpen((v) => !v)}

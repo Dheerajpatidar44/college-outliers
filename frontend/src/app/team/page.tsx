@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Zap,
 } from "lucide-react";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import type { StaffRole } from "@/types/auth";
@@ -21,7 +22,8 @@ import { MODAL_VARIANTS } from "@/lib/motion";
 function getPortalPathForRole(role: StaffRole): string | null {
   if (role === "content_manager") return "/content-manager";
   if (role === "program_manager") return "/program-manager";
-  if (role === "admin") return "/program-manager";
+  if (role === "faculty") return "/faculty";
+  if (role === "admin") return "/faculty";
   return null;
 }
 
@@ -32,7 +34,7 @@ export default function TeamLoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [devRoleLoading, setDevRoleLoading] = useState<
-    "content_manager" | "program_manager" | null
+    "content_manager" | "program_manager" | "faculty" | null
   >(null);
   const [checkingSession, setCheckingSession] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -94,7 +96,7 @@ export default function TeamLoginPage() {
   };
 
   const handleDevSignIn = async (
-    role: "content_manager" | "program_manager"
+    role: "content_manager" | "program_manager" | "faculty"
   ) => {
     if (!isDev) return;
     setDevRoleLoading(role);
@@ -133,14 +135,13 @@ export default function TeamLoginPage() {
       />
 
       <div className="relative z-10 flex items-center justify-between">
-        <Link href="/" className="inline-flex items-center gap-2.5 group">
-          <span className="flex h-9 w-9 items-center justify-center rounded-md bg-[#03EF62] text-[#05192D] transition-transform group-hover:scale-105">
-            <Zap className="h-[18px] w-[18px] fill-current" aria-hidden="true" />
-          </span>
-          <span className="font-headline text-[18px] font-bold leading-none text-white">
-            College Outliers
-          </span>
-        </Link>
+        <BrandLogo
+          href="/"
+          variant="responsive"
+          onDark
+          className="px-3.5 py-1.5 shadow-md"
+          imgClassName="h-9 sm:h-10 max-w-[205px]"
+        />
         <span className="inline-flex items-center gap-1.5 rounded-full border border-[#03EF62]/30 bg-[#03EF62]/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.08em] text-[#03EF62]">
           <ShieldCheck className="h-3.5 w-3.5" />
           Team Portal
@@ -254,29 +255,41 @@ export default function TeamLoginPage() {
             <p className="mb-2 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
               Local Dev Quick Access
             </p>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 disabled={submitting || devRoleLoading !== null}
                 onClick={() => void handleDevSignIn("content_manager")}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[6px] border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 text-[12px] font-bold text-[#05192D] transition hover:bg-[#EDF0F7] disabled:opacity-50 cursor-pointer"
+                className="inline-flex h-9 items-center justify-center gap-1 rounded-[6px] border border-[#CBD5E1] bg-[#F8FAFC] px-2 text-[11.5px] font-bold text-[#05192D] transition hover:bg-[#EDF0F7] disabled:opacity-50 cursor-pointer"
               >
                 {devRoleLoading === "content_manager" ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  "Content Manager"
+                  "CM"
                 )}
               </button>
               <button
                 type="button"
                 disabled={submitting || devRoleLoading !== null}
                 onClick={() => void handleDevSignIn("program_manager")}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[6px] border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 text-[12px] font-bold text-[#05192D] transition hover:bg-[#EDF0F7] disabled:opacity-50 cursor-pointer"
+                className="inline-flex h-9 items-center justify-center gap-1 rounded-[6px] border border-[#CBD5E1] bg-[#F8FAFC] px-2 text-[11.5px] font-bold text-[#05192D] transition hover:bg-[#EDF0F7] disabled:opacity-50 cursor-pointer"
               >
                 {devRoleLoading === "program_manager" ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  "Program Manager"
+                  "PM"
+                )}
+              </button>
+              <button
+                type="button"
+                disabled={submitting || devRoleLoading !== null}
+                onClick={() => void handleDevSignIn("faculty")}
+                className="inline-flex h-9 items-center justify-center gap-1 rounded-[6px] border border-[#CBD5E1] bg-[#F8FAFC] px-2 text-[11.5px] font-bold text-[#05192D] transition hover:bg-[#EDF0F7] disabled:opacity-50 cursor-pointer"
+              >
+                {devRoleLoading === "faculty" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  "Faculty"
                 )}
               </button>
             </div>

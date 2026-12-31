@@ -13,15 +13,18 @@ import {
 import { useApp } from "@/components/providers/app-provider";
 import { api } from "@/lib/api";
 import type { LeaderboardRowDto, StudentActivityDto } from "@/types/auth";
+import type { StudentPublishedTestResultDto } from "@/types/class-test";
 import type { StudentCourseCardDto } from "@/types/course";
 import { UserAvatar } from "@/components/layout/user-avatar";
 import { DashboardSkeleton } from "@/components/ui/skeletons";
+import { TestResultsCard } from "@/components/activity/test-results-card";
 
 export default function DashboardPage() {
   const { user } = useApp();
   const [publishedCourses, setPublishedCourses] = useState<StudentCourseCardDto[]>([]);
   const [activity, setActivity] = useState<StudentActivityDto | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardRowDto[]>([]);
+  const [testResults, setTestResults] = useState<StudentPublishedTestResultDto[]>([]);
   const [loading, setLoading] = useState(true);
   const firstName = user.name.split(" ")[0] || "Learner";
 
@@ -32,12 +35,14 @@ export default function DashboardPage() {
       api.listStudentCourses().catch(() => [] as StudentCourseCardDto[]),
       api.getStudentActivity().catch(() => null),
       api.getStudentLeaderboard("weekly").catch(() => [] as LeaderboardRowDto[]),
+      api.listStudentTestResults().catch(() => [] as StudentPublishedTestResultDto[]),
     ])
-      .then(([courses, act, board]) => {
+      .then(([courses, act, board, tests]) => {
         if (!active) return;
         setPublishedCourses(courses);
         setActivity(act);
         setLeaderboard(board);
+        setTestResults(tests);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -55,13 +60,10 @@ export default function DashboardPage() {
   const recentItems = activity?.items.slice(0, 3) ?? [];
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-5 sm:space-y-6">
       {/* Greeting Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#64748B] dark:text-slate-400">
-            Student Overview
-          </p>
           <h1 className="mt-1 font-headline text-[26px] font-bold leading-tight tracking-[-0.02em] text-[#05192D] dark:text-white sm:text-[28px]">
             Welcome back, {firstName}
           </h1>
@@ -84,15 +86,15 @@ export default function DashboardPage() {
       ) : (
         <>
           {/* KPI Cards */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-lg border border-[#E2E8F0] bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="rounded-lg border border-[#E2E8F0] bg-white p-3.5 dark:border-slate-800 dark:bg-[#111827] sm:p-5">
           <div className="flex items-center justify-between">
             <span className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#64748B] dark:text-slate-400">
               Total Points
             </span>
             <Trophy className="h-4 w-4 text-[#059669] dark:text-[#03EF62]" />
           </div>
-          <p className="mt-2.5 font-headline text-[26px] font-bold leading-none text-[#05192D] tabular-nums dark:text-white">
+          <p className="mt-2 font-headline text-[22px] font-bold leading-none text-[#05192D] tabular-nums dark:text-white sm:mt-2.5 sm:text-[26px]">
             {user.points}
           </p>
           <p className="mt-2 text-[12px] font-medium text-[#5B6B7F] dark:text-slate-400">
@@ -100,14 +102,14 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <div className="rounded-lg border border-[#E2E8F0] bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
+        <div className="rounded-lg border border-[#E2E8F0] bg-white p-3.5 dark:border-slate-800 dark:bg-[#111827] sm:p-5">
           <div className="flex items-center justify-between">
             <span className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#64748B] dark:text-slate-400">
               Active Streak
             </span>
             <Flame className="h-4 w-4 fill-[#EA580C] text-[#EA580C] dark:fill-amber-400 dark:text-amber-400" />
           </div>
-          <p className="mt-2.5 font-headline text-[26px] font-bold leading-none text-[#05192D] tabular-nums dark:text-white">
+          <p className="mt-2 font-headline text-[22px] font-bold leading-none text-[#05192D] tabular-nums dark:text-white sm:mt-2.5 sm:text-[26px]">
             {user.streak}{" "}
             <span className="text-[14px] font-semibold text-[#64748B] dark:text-slate-400">
               days
@@ -118,14 +120,14 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <div className="rounded-lg border border-[#E2E8F0] bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
+        <div className="rounded-lg border border-[#E2E8F0] bg-white p-3.5 dark:border-slate-800 dark:bg-[#111827] sm:p-5">
           <div className="flex items-center justify-between">
             <span className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#64748B] dark:text-slate-400">
               Progress
             </span>
             <BookOpen className="h-4 w-4 text-[#05192D] dark:text-slate-300" />
           </div>
-          <p className="mt-2.5 font-headline text-[26px] font-bold leading-none text-[#05192D] tabular-nums dark:text-white">
+          <p className="mt-2 font-headline text-[22px] font-bold leading-none text-[#05192D] tabular-nums dark:text-white sm:mt-2.5 sm:text-[26px]">
             {completedCount}
           </p>
           <p className="mt-2 text-[12px] font-medium text-[#5B6B7F] dark:text-slate-400">
@@ -133,14 +135,14 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <div className="rounded-lg border border-[#E2E8F0] bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
+        <div className="rounded-lg border border-[#E2E8F0] bg-white p-3.5 dark:border-slate-800 dark:bg-[#111827] sm:p-5">
           <div className="flex items-center justify-between">
             <span className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#64748B] dark:text-slate-400">
               Weekly Rank
             </span>
             <CheckCircle2 className="h-4 w-4 text-[#584BC6] dark:text-indigo-400" />
           </div>
-          <p className="mt-2.5 font-headline text-[26px] font-bold leading-none text-[#05192D] tabular-nums dark:text-white">
+          <p className="mt-2 font-headline text-[22px] font-bold leading-none text-[#05192D] tabular-nums dark:text-white sm:mt-2.5 sm:text-[26px]">
             {myRank ? `#${myRank}` : "—"}
           </p>
           <Link
@@ -153,9 +155,9 @@ export default function DashboardPage() {
       </div>
 
       {/* Main Content Grid */}
-      <div className="grid gap-5 lg:grid-cols-12">
-        <div className="space-y-5 lg:col-span-7">
-          <section className="rounded-xl bg-[#05192D] p-6 text-white">
+      <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12">
+        <div className="min-w-0 space-y-4 sm:space-y-5 lg:col-span-7">
+          <section className="min-w-0 rounded-xl bg-[#05192D] p-5 text-white sm:p-6">
             {primaryCourse ? (
               <>
                 <div className="flex items-center justify-between gap-3">
@@ -203,20 +205,23 @@ export default function DashboardPage() {
             )}
           </section>
 
+          {/* Compact Published Test Results (auto-hidden when none published) */}
+          <TestResultsCard results={testResults} compact />
+
           {/* Recent Activity Preview */}
-          <section className="rounded-lg border border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-[#111827]">
-            <div className="flex items-center justify-between border-b border-[#EDF2F7] px-5 py-4 dark:border-slate-800">
-              <div>
+          <section className="min-w-0 overflow-hidden rounded-lg border border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-[#111827]">
+            <div className="flex items-center justify-between gap-3 border-b border-[#EDF2F7] px-4 py-3.5 dark:border-slate-800 sm:px-5 sm:py-4">
+              <div className="min-w-0">
                 <h2 className="font-headline text-[15px] font-bold text-[#05192D] dark:text-white">
                   Recent Activity
                 </h2>
-                <p className="text-[12.5px] text-[#64748B] dark:text-slate-400">
+                <p className="truncate text-[12px] text-[#64748B] dark:text-slate-400 sm:text-[12.5px]">
                   Your latest completed lessons and quizzes
                 </p>
               </div>
               <Link
                 href="/my-activity"
-                className="text-[12.5px] font-semibold text-[#05192D] hover:underline dark:text-[#03EF62]"
+                className="shrink-0 whitespace-nowrap text-[12.5px] font-semibold text-[#05192D] hover:underline dark:text-[#03EF62]"
               >
                 View all
               </Link>
@@ -231,7 +236,7 @@ export default function DashboardPage() {
                 {recentItems.map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between gap-4 px-5 py-3.5"
+                    className="flex items-center justify-between gap-2.5 px-4 py-3 sm:gap-4 sm:px-5 sm:py-3.5"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <span
@@ -268,19 +273,19 @@ export default function DashboardPage() {
         </div>
 
         {/* Right: Top Learners Snapshot */}
-        <section className="rounded-lg border border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-[#111827] lg:col-span-5">
-          <div className="flex items-center justify-between border-b border-[#EDF2F7] px-5 py-4 dark:border-slate-800">
-            <div>
+        <section className="min-w-0 overflow-hidden rounded-lg border border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-[#111827] lg:col-span-5">
+          <div className="flex items-center justify-between gap-3 border-b border-[#EDF2F7] px-4 py-3.5 dark:border-slate-800 sm:px-5 sm:py-4">
+            <div className="min-w-0">
               <h2 className="font-headline text-[15px] font-bold text-[#05192D] dark:text-white">
                 Top Learners
               </h2>
-              <p className="text-[12.5px] text-[#64748B] dark:text-slate-400">
+              <p className="truncate text-[12px] text-[#64748B] dark:text-slate-400 sm:text-[12.5px]">
                 Weekly points ranking
               </p>
             </div>
             <Link
               href="/leaderboard"
-              className="text-[12.5px] font-semibold text-[#05192D] hover:underline dark:text-[#03EF62]"
+              className="shrink-0 whitespace-nowrap text-[12.5px] font-semibold text-[#05192D] hover:underline dark:text-[#03EF62]"
             >
               See all
             </Link>

@@ -179,7 +179,7 @@ export default function CoursesPage() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
           {filteredCourses.map((course, idx) => (
             <motion.article
               key={course.id}
@@ -189,7 +189,7 @@ export default function CoursesPage() {
               animate="visible"
               className="group flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white transition-all duration-200 hover:-translate-y-1 hover:border-[#05192D]/35 hover:shadow-[0_14px_32px_rgba(5,25,45,0.09)] dark:border-slate-800 dark:bg-[var(--card)] dark:hover:border-[#03EF62]/50"
             >
-              <div className="p-6">
+              <div className="p-4 sm:p-6">
                 <div className="flex items-start justify-between gap-3">
                   <h2 className="font-headline text-[22px] font-bold leading-snug tracking-[-0.02em] text-[#05192D] transition-colors group-hover:text-[#0A2F54] dark:text-white dark:group-hover:text-[#03EF62]">
                     {course.title}

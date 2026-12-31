@@ -433,7 +433,7 @@ def staff_dev_login(
         raise AppError("Disabled in production.", status_code=403, code="FORBIDDEN")
 
     role = str(payload.get("role") or "").strip()
-    if role not in {"content_manager", "program_manager"}:
+    if role not in {"content_manager", "program_manager", "faculty"}:
         raise AppError("Invalid staff role.", status_code=400, code="INVALID_ROLE")
 
     staff = db.scalar(

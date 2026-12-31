@@ -28,6 +28,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { UserAvatar } from "@/components/layout/user-avatar";
 
 const CATEGORIES = [
@@ -166,17 +167,7 @@ export default function LandingPage() {
       {/* Global Desktop & Mobile Navbar */}
       <header className="sticky top-0 z-30 bg-white border-b border-[#E5EAF1]">
         <div className="max-w-7xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-4">
-          <Link
-            href="/"
-            className="flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#62D6C8] rounded-lg"
-          >
-            <span className="w-9 h-9 rounded-lg bg-[#101D35] text-[#62D6C8] flex items-center justify-center">
-              <Zap className="h-[18px] w-[18px] fill-current" aria-hidden="true" />
-            </span>
-            <span className="font-headline text-[18px] font-bold text-[#101D35] leading-none">
-              College Outliers
-            </span>
-          </Link>
+          <BrandLogo href="/" variant="responsive" imgClassName="h-9 sm:h-10 max-w-[205px]" />
 
           <nav aria-label="Main navigation" className="hidden md:flex items-center gap-6">
             <a href="#top" className="text-[14px] font-semibold text-[#101D35]">
@@ -664,15 +655,8 @@ export default function LandingPage() {
       {/* Complete Footer */}
       <footer className="bg-white border-t border-[#E5EAF1] py-10">
         <div className="max-w-7xl mx-auto px-4 md:px-6 grid grid-cols-1 md:grid-cols-4 gap-6">
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-2">
-              <span className="w-8 h-8 rounded-lg bg-[#101D35] text-[#62D6C8] flex items-center justify-center">
-                <Zap className="h-4 w-4 fill-current" aria-hidden="true" />
-              </span>
-              <span className="font-headline text-[18px] font-bold text-[#101D35]">
-                College Outliers
-              </span>
-            </div>
+          <div className="flex flex-col items-start gap-2.5">
+            <BrandLogo href="/" variant="full" imgClassName="h-10 max-w-[210px]" />
             <p className="text-[13px] leading-[18px] text-[#657287]">
               Learn. Practice. Grow. Gamified Data Analytics education for ambitious
               students and freshers.

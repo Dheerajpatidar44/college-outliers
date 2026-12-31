@@ -12,6 +12,7 @@ import {
   FolderArchive,
   HelpCircle,
   Loader2,
+  Lock,
   Plus,
   RefreshCw,
   Trash2,
@@ -30,6 +31,7 @@ import { TAB_SPRING } from "@/lib/motion";
 import { useUiFeedback } from "@/components/providers/ui-feedback-provider";
 import { StudioSkeleton } from "@/components/ui/skeletons";
 import { InlineLessonEditor } from "@/components/content-manager/inline-lesson-editor";
+import { ClassTestsTab } from "@/components/content-manager/class-tests-tab";
 import {
   InlineQuizEditor,
   type EditableQuestion,
@@ -93,7 +95,7 @@ export default function CourseDayStudioPage() {
 
   const [course, setCourse] = useState<CourseDetailDto | null>(null);
   const [selectedDayId, setSelectedDayId] = useState("");
-  const [activeTab, setActiveTab] = useState<"notes" | "quiz" | "practice">("notes");
+  const [activeTab, setActiveTab] = useState<"notes" | "quiz" | "practice" | "tests">("notes");
   const [selectedLessonId, setSelectedLessonId] = useState("");
   const [selectedQuizId, setSelectedQuizId] = useState("");
   const [autoPublish, setAutoPublish] = useState(true);
@@ -920,6 +922,11 @@ export default function CourseDayStudioPage() {
                       label: `Practice Files (${practiceFiles.length})`,
                       icon: FileSpreadsheet,
                     },
+                    {
+                      key: "tests" as const,
+                      label: "Class Tests",
+                      icon: Lock,
+                    },
                   ] as const
                 ).map(({ key, label, icon: Icon }) => {
                   const active = activeTab === key;
@@ -1002,7 +1009,7 @@ export default function CourseDayStudioPage() {
                       }}
                     />
                   </label>
-                ) : (
+                ) : activeTab === "practice" ? (
                   <label className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#03EF62] px-3.5 py-1.5 text-[12.5px] font-bold text-[#05192D] transition hover:bg-[#02D958] cursor-pointer">
                     {uploading ? (
                       <RefreshCw className="h-3.5 w-3.5 animate-spin" />
@@ -1021,7 +1028,7 @@ export default function CourseDayStudioPage() {
                       }}
                     />
                   </label>
-                )}
+                ) : null}
               </div>
             </div>
 
@@ -1208,6 +1215,11 @@ export default function CourseDayStudioPage() {
                   </div>
                 )}
               </div>
+            ) : activeTab === "tests" ? (
+              <ClassTestsTab
+                dayId={selectedDay.id}
+                dayNumber={selectedDay.day_number}
+              />
             ) : (
               <div className="space-y-3">
                 <p className="text-[12px] text-[#64748B] dark:text-slate-400">

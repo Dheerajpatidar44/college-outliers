@@ -8,6 +8,7 @@ from app.core.exceptions import NotFoundError
 from app.models.content import Lesson, Quiz, QuizQuestion
 from app.models.course import Course, CourseDay
 from app.models.material import CourseMaterial
+from app.schemas.class_test import StudentTestSummaryOut
 from app.schemas.course import CourseDayDetailOut, CourseDetailOut, StudentCourseDetailOut, StudentDayOut
 from app.schemas.content import (
     LessonOut,
@@ -117,9 +118,11 @@ def serialize_course_detail(course: Course) -> CourseDetailOut:
 def serialize_student_course_detail(
     course: Course,
     attempts_by_quiz: dict[UUID, StudentQuizSavedAttemptOut] | None = None,
+    tests_by_day: dict[UUID, list[StudentTestSummaryOut]] | None = None,
 ) -> StudentCourseDetailOut:
     published_days = [d for d in sorted(course.days, key=lambda d: d.day_number) if d.status == "published"]
     attempts_map = attempts_by_quiz or {}
+    tests_map = tests_by_day or {}
     return StudentCourseDetailOut(
         id=course.id,
         slug=course.slug,
@@ -142,6 +145,7 @@ def serialize_student_course_detail(
                 ],
                 # Expose ONLY practice files for student download; handout/quiz PDFs stay read-only
                 materials=[serialize_material(m) for m in day.materials if m.slot == "practice"],
+                class_tests=tests_map.get(day.id, []),
             )
             for day in published_days
         ],

@@ -4,9 +4,11 @@ import React, { useEffect, useState } from "react";
 import { CheckCircle2, Flame, HelpCircle, Trophy } from "lucide-react";
 import { api } from "@/lib/api";
 import type { ActivityRange, StudentActivityDto } from "@/types/auth";
+import type { StudentPublishedTestResultDto } from "@/types/class-test";
 import { useApp } from "@/components/providers/app-provider";
 import { ActivitySkeleton } from "@/components/ui/skeletons";
 import { ConsistencyChart } from "@/components/activity/consistency-chart";
+import { TestResultsCard } from "@/components/activity/test-results-card";
 
 const FILTERS = ["All", "Lessons", "Quizzes"] as const;
 type ActivityFilter = (typeof FILTERS)[number];
@@ -15,9 +17,25 @@ export default function MyActivityPage() {
   const { user } = useApp();
   const [range, setRange] = useState<ActivityRange>("weekly");
   const [activity, setActivity] = useState<StudentActivityDto | null>(null);
+  const [testResults, setTestResults] = useState<StudentPublishedTestResultDto[]>([]);
   const [activeFilter, setActiveFilter] = useState<ActivityFilter>("All");
   const [initialLoading, setInitialLoading] = useState(true);
   const [fetchingRange, setFetchingRange] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .listStudentTestResults()
+      .then((res) => {
+        if (active) setTestResults(res);
+      })
+      .catch(() => {
+        if (active) setTestResults([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -144,6 +162,9 @@ export default function MyActivityPage() {
         avgPoints={avgPoints}
       />
 
+      {/* Published Class Test Results (auto-hidden when none published) */}
+      <TestResultsCard results={testResults} />
+
       {/* Activity History */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -181,7 +202,7 @@ export default function MyActivityPage() {
             filteredActivity.map((item) => (
               <div
                 key={item.id}
-                className="flex items-center justify-between gap-4 px-5 py-4"
+                className="flex items-center justify-between gap-2.5 px-4 py-3.5 sm:gap-4 sm:px-5 sm:py-4"
               >
                 <div className="flex min-w-0 items-center gap-3.5">
                   <span

@@ -1,4 +1,14 @@
 import type {
+  ClassTestDto,
+  ClassTestFileDto,
+  FacultyAttemptRowDto,
+  FacultyOverviewDto,
+  FacultyStudentScoresResponse,
+  GenerateUnlockCodeResponse,
+  StudentPublishedTestResultDto,
+  StudentTestDetailDto,
+} from "@/types/class-test";
+import type {
   LeaderboardRowDto,
   LessonCompleteResponse,
   PMOverviewDto,
@@ -431,7 +441,7 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  staffDevLogin: (role: "content_manager" | "program_manager") =>
+  staffDevLogin: (role: "content_manager" | "program_manager" | "faculty") =>
     request<StaffMeDto>("/auth/staff/dev-login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -488,4 +498,154 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ user_ids }),
     }),
+
+  // Class Tests — Content Manager
+  listDayClassTests: (dayId: string) =>
+    request<ClassTestDto[]>(`/days/${dayId}/class-tests`),
+
+  createDayClassTest: (
+    dayId: string,
+    payload: {
+      title: string;
+      set_label: string;
+      duration_minutes: number;
+      core_max_marks: number;
+      stretch_max_marks: number;
+      pass_marks: number;
+      status?: "draft" | "published";
+    }
+  ) =>
+    request<ClassTestDto>(`/days/${dayId}/class-tests`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  updateClassTest: (
+    testId: string,
+    payload: {
+      title?: string;
+      set_label?: string;
+      paper_html?: string;
+      duration_minutes?: number;
+      core_max_marks?: number;
+      stretch_max_marks?: number;
+      pass_marks?: number;
+      status?: "draft" | "published";
+      results_published?: boolean;
+    }
+  ) =>
+    request<ClassTestDto>(`/class-tests/${testId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  deleteClassTest: (testId: string) =>
+    request<{ message: string }>(`/class-tests/${testId}`, {
+      method: "DELETE",
+    }),
+
+  uploadClassTestPaper: (testId: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<ClassTestDto>(`/class-tests/${testId}/upload-paper`, {
+      method: "POST",
+      body: form,
+    });
+  },
+
+  uploadClassTestStarterFiles: (testId: string, files: File[]) => {
+    const form = new FormData();
+    for (const f of files) form.append("files", f);
+    return request<ClassTestFileDto[]>(`/class-tests/${testId}/upload-files`, {
+      method: "POST",
+      body: form,
+    });
+  },
+
+  deleteClassTestFile: (fileId: string) =>
+    request<{ message: string }>(`/class-tests/files/${fileId}`, {
+      method: "DELETE",
+    }),
+
+  // Faculty Portal — Live Unlock Codes, Grading & Scores Tracker
+  getFacultyOverview: () => request<FacultyOverviewDto>("/faculty/overview"),
+
+  listFacultyTests: () => request<ClassTestDto[]>("/faculty/tests"),
+
+  generateTestUnlockCode: (testId: string, valid_minutes: number) =>
+    request<GenerateUnlockCodeResponse>(`/faculty/tests/${testId}/unlock-code`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ valid_minutes }),
+    }),
+
+  lockTestUnlockCode: (testId: string) =>
+    request<{ message: string }>(`/faculty/tests/${testId}/lock-code`, {
+      method: "POST",
+    }),
+
+  togglePublishTestResults: (testId: string, published: boolean) =>
+    request<ClassTestDto>(
+      `/faculty/tests/${testId}/publish-results?published=${published}`,
+      { method: "POST" }
+    ),
+
+  listFacultyTestAttempts: (testId: string) =>
+    request<FacultyAttemptRowDto[]>(`/faculty/tests/${testId}/attempts`),
+
+  gradeFacultyTestAttempt: (
+    attemptId: string,
+    payload: { core_marks: number; stretch_marks: number; feedback: string }
+  ) =>
+    request<FacultyAttemptRowDto>(`/faculty/attempts/${attemptId}/grade`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  resetFacultyTestAttempt: (attemptId: string) =>
+    request<{ message: string }>(`/faculty/attempts/${attemptId}`, {
+      method: "DELETE",
+    }),
+
+  listFacultyStudents: (params?: {
+    search?: string;
+    page?: number;
+    page_size?: number;
+  }) => {
+    const query = new URLSearchParams();
+    if (params?.search?.trim()) query.set("search", params.search.trim());
+    if (params?.page) query.set("page", String(params.page));
+    if (params?.page_size) query.set("page_size", String(params.page_size));
+    const qs = query.toString();
+    return request<FacultyStudentScoresResponse>(
+      `/faculty/students${qs ? `?${qs}` : ""}`
+    );
+  },
+
+  // Student Class Tests
+  listStudentTestResults: () =>
+    request<StudentPublishedTestResultDto[]>("/student/test-results"),
+
+  getStudentClassTest: (testId: string) =>
+    request<StudentTestDetailDto>(`/student/tests/${testId}`),
+
+  unlockStudentClassTest: (testId: string, code: string) =>
+    request<StudentTestDetailDto>(`/student/tests/${testId}/unlock`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code }),
+    }),
+
+  submitStudentClassTest: (testId: string, file: File, note = "") => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("note", note);
+    return request<StudentTestDetailDto>(`/student/tests/${testId}/submit`, {
+      method: "POST",
+      body: form,
+    });
+  },
 };

@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import {
   BarChart3,
   BookOpen,
+  ClipboardCheck,
+  GraduationCap,
   Layers,
   LayoutDashboard,
   UploadCloud,
@@ -79,6 +81,25 @@ export function ContentManagerShell({
   );
 }
 
+const FACULTY_NAV_ITEMS: PortalNavItem[] = [
+  {
+    href: "/faculty",
+    label: "Overview",
+    icon: LayoutDashboard,
+    exact: true,
+  },
+  {
+    href: "/faculty/tests",
+    label: "Class Tests",
+    icon: ClipboardCheck,
+  },
+  {
+    href: "/faculty/students",
+    label: "Students & Scores",
+    icon: GraduationCap,
+  },
+];
+
 export function ProgramManagerShell({
   children,
 }: {
@@ -94,6 +115,24 @@ export function ProgramManagerShell({
         expectedRole="program_manager"
         loginPath="/team"
         navItems={PM_NAV_ITEMS}
+      >
+        {children}
+      </PortalShell>
+    </Suspense>
+  );
+}
+
+export function FacultyShell({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#F5F7FA]" />}>
+      <PortalShell
+        portalName="Faculty Portal"
+        portalBadge="Faculty Console"
+        roleLabel="Live Class Tests & Grading"
+        basePath="/faculty"
+        expectedRole="faculty"
+        loginPath="/team"
+        navItems={FACULTY_NAV_ITEMS}
       >
         {children}
       </PortalShell>

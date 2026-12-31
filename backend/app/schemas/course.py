@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.class_test import StudentTestSummaryOut
 from app.schemas.content import LessonOut, QuizOut, StudentQuizOut
 from app.schemas.material import MaterialOut
 
@@ -112,6 +113,7 @@ class StudentDayOut(BaseModel):
     lessons: list[LessonOut]
     quizzes: list[StudentQuizOut]
     materials: list[MaterialOut]
+    class_tests: list[StudentTestSummaryOut] = Field(default_factory=list)
 
 
 class StudentCourseDetailOut(BaseModel):

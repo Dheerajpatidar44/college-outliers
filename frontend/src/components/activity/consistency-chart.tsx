@@ -146,7 +146,7 @@ export function ConsistencyChart({
   ];
 
   return (
-    <section className="rounded-xl border border-[#E2E8F0] bg-white p-5 dark:border-slate-800 dark:bg-[#111827] sm:p-6">
+    <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 dark:border-slate-800 dark:bg-[#111827] sm:p-6">
       {/* Header + Controls */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
@@ -211,7 +211,7 @@ export function ConsistencyChart({
       </div>
 
       {/* 4 Mini Insights */}
-      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:mt-5 sm:gap-3 lg:grid-cols-4">
         {stats.map((stat) => {
           const Icon = stat.icon;
           return (
@@ -235,7 +235,7 @@ export function ConsistencyChart({
 
       {/* Chart Area */}
       <div
-        className={`relative mt-5 h-[260px] w-full transition-opacity duration-200 ${
+        className={`relative mt-4 h-[220px] w-full transition-opacity duration-200 sm:mt-5 sm:h-[260px] ${
           fetching ? "opacity-55" : "opacity-100"
         }`}
       >

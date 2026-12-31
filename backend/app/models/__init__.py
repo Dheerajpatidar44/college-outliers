@@ -7,6 +7,12 @@ from app.models.auth import (
     UserSession,
     WhatsAppOtp,
 )
+from app.models.class_test import (
+    ClassTest,
+    ClassTestAttempt,
+    ClassTestFile,
+    ClassTestUnlockCode,
+)
 from app.models.course import Course, CourseDay
 from app.models.content import Lesson, Quiz, QuizQuestion
 from app.models.material import CourseMaterial
@@ -19,6 +25,10 @@ __all__ = [
     "Quiz",
     "QuizQuestion",
     "CourseMaterial",
+    "ClassTest",
+    "ClassTestFile",
+    "ClassTestUnlockCode",
+    "ClassTestAttempt",
     "StaffUser",
     "User",
     "UserSession",

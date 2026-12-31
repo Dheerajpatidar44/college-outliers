@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Zap } from "lucide-react";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { GoogleSignInButton } from "@/components/auth/google-signin-button";
 import { useApp } from "@/components/providers/app-provider";
 import { api } from "@/lib/api";
@@ -72,17 +73,15 @@ export default function LoginPage() {
 
       {/* Centered Brand + White Popup Card */}
       <div className="relative z-10 flex w-full max-w-[440px] flex-col items-center">
-        <Link
-          href="/"
-          className="mb-8 inline-flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#03EF62] rounded-lg"
-        >
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#03EF62]/15 text-[#03EF62] ring-1 ring-[#03EF62]/40">
-            <Zap className="h-5 w-5 fill-current" />
-          </span>
-          <span className="font-headline text-[24px] font-bold tracking-[-0.02em] text-white">
-            College Outliers
-          </span>
-        </Link>
+        <div className="mb-7">
+          <BrandLogo
+            href="/"
+            variant="full"
+            onDark
+            className="px-4 py-2.5 shadow-lg"
+            imgClassName="h-11 max-w-[230px]"
+          />
+        </div>
 
         <div className="w-full rounded-[6px] bg-white px-7 py-9 text-center shadow-[0_24px_60px_rgba(0,0,0,0.45)] sm:px-10 sm:py-11">
           <h1 className="font-headline text-[26px] font-bold tracking-[-0.02em] text-[#05192D]">

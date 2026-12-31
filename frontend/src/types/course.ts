@@ -153,6 +153,8 @@ export interface StudentQuizDto {
   latest_attempt?: StudentQuizSavedAttemptDto | null;
 }
 
+import type { StudentTestSummaryDto } from "@/types/class-test";
+
 export interface StudentDayDto {
   id: string;
   day_number: number;
@@ -160,6 +162,7 @@ export interface StudentDayDto {
   lessons: LessonDto[];
   quizzes: StudentQuizDto[];
   materials: CourseMaterial[];
+  class_tests?: StudentTestSummaryDto[];
 }
 
 export interface StudentCourseDetailDto {

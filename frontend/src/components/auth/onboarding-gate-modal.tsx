@@ -139,7 +139,7 @@ export function OnboardingGateModal() {
           exit="exit"
           onSubmit={handleCompleteProfile}
           noValidate
-          className="w-full max-w-md space-y-5 rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-[0_24px_64px_rgba(5,25,45,0.28)] dark:border-slate-700 dark:bg-[#111827] sm:p-7"
+          className="max-h-[90dvh] w-full max-w-md space-y-5 overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-[0_24px_64px_rgba(5,25,45,0.28)] dark:border-slate-700 dark:bg-[#111827] sm:p-7"
         >
           <div className="flex items-start justify-between gap-3 border-b border-[#EDF2F7] pb-4 dark:border-slate-800">
             <div className="flex min-w-0 items-center gap-3">

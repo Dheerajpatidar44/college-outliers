@@ -13,6 +13,7 @@ ALLOWED_EXTENSIONS = {
     ".docx",
     ".doc",
     ".xlsx",
+    ".xlsm",
     ".xls",
     ".csv",
     ".pptx",

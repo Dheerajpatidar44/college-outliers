@@ -103,8 +103,8 @@ export function PortalShell({
     <div className="min-h-screen bg-[#F5F7FA] text-[#05192D] font-body dark:bg-[#0B0F19] dark:text-slate-100">
       {/* Desktop Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-[#111827] md:flex">
-        <div className="flex h-16 items-center border-b border-[#E2E8F0] px-5 dark:border-slate-800">
-          <BrandLogo href={basePath} />
+        <div className="flex h-16 items-center overflow-hidden border-b border-[#E2E8F0] px-4 dark:border-slate-800">
+          <BrandLogo href={basePath} imgClassName="h-auto max-h-10 max-w-[196px]" />
         </div>
 
         <div className="px-4 pt-4 pb-1">
@@ -153,7 +153,7 @@ export function PortalShell({
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-[#E2E8F0] bg-white/95 px-4 backdrop-blur-md dark:border-slate-800 dark:bg-[#111827]/95 md:px-8">
           <div className="flex items-center gap-3">
             <div className="md:hidden">
-              <BrandLogo href={basePath} />
+              <BrandLogo href={basePath} variant="responsive" imgClassName="h-9 max-w-[180px]" />
             </div>
             <div className="hidden items-center gap-2.5 md:flex">
               <span className="font-headline text-[15px] font-bold tracking-[-0.015em] text-[#05192D] dark:text-white">

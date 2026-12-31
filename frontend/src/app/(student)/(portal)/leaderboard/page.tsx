@@ -159,7 +159,7 @@ export default function LeaderboardPage() {
               {entries.map((entry) => (
                 <div
                   key={entry.user_id}
-                  className={`flex items-center justify-between gap-4 px-5 py-3.5 ${
+                  className={`flex items-center justify-between gap-2.5 px-3.5 py-3 sm:gap-4 sm:px-5 sm:py-3.5 ${
                     entry.is_current_user
                       ? "bg-[#E3F9F1]/75 dark:bg-emerald-500/10"
                       : ""

@@ -9,9 +9,12 @@ from app.core.exceptions import NotFoundError
 from app.core.security import utcnow
 from app.db.session import get_db
 from app.models.auth import StudentLessonProgress, StudentQuizAttempt, User
+from app.models.class_test import ClassTest, ClassTestAttempt
 from app.models.content import Lesson
 from app.models.course import Course
 from app.schemas.auth import LeaderboardRowOut, LessonCompleteResponse, StudentActivityOut
+from app.schemas.class_test import StudentTestSummaryOut
+from app.services import class_test_service as test_svc
 from app.schemas.content import (
     GradedQuestionResult,
     StudentQuizSavedAttemptOut,
@@ -146,7 +149,37 @@ def get_published_course_detail(
                 submitted_at=attempt.created_at,
             )
 
-    return serialize_student_course_detail(course, attempts_by_quiz=attempts_by_quiz)
+    # Fetch published class tests metadata + this student's attempt status (ZERO paper/file leakage!)
+    day_ids = [d.id for d in course.days if d.status == "published"]
+    tests_by_day: dict[UUID, list[StudentTestSummaryOut]] = {}
+    if day_ids:
+        published_tests = list(
+            db.scalars(
+                select(ClassTest)
+                .where(ClassTest.course_day_id.in_(day_ids), ClassTest.status == "published")
+                .order_by(ClassTest.created_at.asc())
+            ).all()
+        )
+        test_ids = [t.id for t in published_tests]
+        attempt_by_test: dict[UUID, ClassTestAttempt] = {}
+        if test_ids:
+            for att in db.scalars(
+                select(ClassTestAttempt).where(
+                    ClassTestAttempt.user_id == student.id,
+                    ClassTestAttempt.test_id.in_(test_ids),
+                )
+            ).all():
+                attempt_by_test[att.test_id] = att
+        for t in published_tests:
+            tests_by_day.setdefault(t.course_day_id, []).append(
+                test_svc.serialize_student_test_summary(t, attempt_by_test.get(t.id))
+            )
+
+    return serialize_student_course_detail(
+        course,
+        attempts_by_quiz=attempts_by_quiz,
+        tests_by_day=tests_by_day,
+    )
 
 
 @router.post("/lessons/{lesson_id}/complete", response_model=LessonCompleteResponse)

@@ -54,6 +54,12 @@ def main() -> None:
         settings.staff_seed_cm_name,
         "content_manager",
     )
+    upsert_staff(
+        settings.staff_seed_faculty_email,
+        settings.staff_seed_faculty_password,
+        settings.staff_seed_faculty_name,
+        "faculty",
+    )
 
 
 if __name__ == "__main__":
