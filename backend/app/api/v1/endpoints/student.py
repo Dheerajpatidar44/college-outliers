@@ -12,7 +12,12 @@ from app.models.auth import StudentLessonProgress, StudentQuizAttempt, User
 from app.models.content import Lesson
 from app.models.course import Course
 from app.schemas.auth import LeaderboardRowOut, LessonCompleteResponse, StudentActivityOut
-from app.schemas.content import StudentQuizSubmitRequest, StudentQuizSubmitResponse
+from app.schemas.content import (
+    GradedQuestionResult,
+    StudentQuizSavedAttemptOut,
+    StudentQuizSubmitRequest,
+    StudentQuizSubmitResponse,
+)
 from app.schemas.course import StudentCourseCardOut, StudentCourseDetailOut
 from app.services import course_service, progress_service, quiz_service
 from app.services.material_service import serialize_student_course_detail
@@ -56,10 +61,92 @@ def list_published_courses(
 @router.get("/courses/{slug}", response_model=StudentCourseDetailOut)
 def get_published_course_detail(
     slug: str,
+    student: User = Depends(require_approved_student),
     db: Session = Depends(get_db),
 ) -> StudentCourseDetailOut:
     course = course_service.get_published_course_by_slug(db, slug)
-    return serialize_student_course_detail(course)
+
+    # Single query to restore this student's latest saved quiz attempts across the course
+    quiz_map = {
+        quiz.id: quiz
+        for day in course.days
+        if day.status == "published"
+        for quiz in day.quizzes
+    }
+    attempts_by_quiz: dict[UUID, StudentQuizSavedAttemptOut] = {}
+    if quiz_map:
+        rows = list(
+            db.scalars(
+                select(StudentQuizAttempt)
+                .where(
+                    StudentQuizAttempt.user_id == student.id,
+                    StudentQuizAttempt.quiz_id.in_(list(quiz_map.keys())),
+                )
+                .order_by(StudentQuizAttempt.created_at.desc())
+            ).all()
+        )
+        attempt_counts: dict[UUID, int] = {}
+        latest_rows: dict[UUID, StudentQuizAttempt] = {}
+        for row in rows:
+            attempt_counts[row.quiz_id] = attempt_counts.get(row.quiz_id, 0) + 1
+            if row.quiz_id not in latest_rows:
+                latest_rows[row.quiz_id] = row
+
+        for qid, attempt in latest_rows.items():
+            quiz = quiz_map[qid]
+            questions = sorted(quiz.questions, key=lambda q: q.order_index)
+            total = len(questions)
+            if total == 0:
+                continue
+            saved_answers: dict[str, int] = {
+                str(k): int(v) for k, v in (attempt.answers_json or {}).items()
+            }
+            base_pts = quiz.points // total
+            remainder = quiz.points % total
+            results: list[GradedQuestionResult] = []
+            correct_count = 0
+            points_scored = 0
+            for idx, q in enumerate(questions):
+                q_pts = base_pts + (1 if idx < remainder else 0)
+                selected = saved_answers.get(str(q.id))
+                is_correct = (
+                    selected is not None
+                    and q.correct_index is not None
+                    and selected == q.correct_index
+                )
+                earned = q_pts if is_correct else 0
+                if is_correct:
+                    correct_count += 1
+                    points_scored += earned
+                results.append(
+                    GradedQuestionResult(
+                        question_id=q.id,
+                        selected_index=selected,
+                        correct_index=q.correct_index,
+                        is_correct=is_correct,
+                        points_earned=earned,
+                        explanation=q.explanation or "",
+                    )
+                )
+
+            wrong_count = total - correct_count
+            score_pct = round((correct_count / total) * 100)
+            is_retake = attempt_counts.get(qid, 1) > 1
+            attempts_by_quiz[qid] = StudentQuizSavedAttemptOut(
+                quiz_id=qid,
+                total_questions=total,
+                correct_count=correct_count,
+                wrong_count=wrong_count,
+                score_percent=score_pct,
+                points_total=quiz.points,
+                points_earned=attempt.points_awarded if not is_retake else points_scored,
+                results=results,
+                answers=saved_answers,
+                was_already_done=is_retake,
+                submitted_at=attempt.created_at,
+            )
+
+    return serialize_student_course_detail(course, attempts_by_quiz=attempts_by_quiz)
 
 
 @router.post("/lessons/{lesson_id}/complete", response_model=LessonCompleteResponse)

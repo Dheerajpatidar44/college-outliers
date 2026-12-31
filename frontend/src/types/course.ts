@@ -138,12 +138,19 @@ export interface StudentQuizQuestionDto {
   options_json: string[];
 }
 
+export interface StudentQuizSavedAttemptDto extends StudentQuizSubmitResponse {
+  answers: Record<string, number>;
+  was_already_done?: boolean;
+  submitted_at?: string | null;
+}
+
 export interface StudentQuizDto {
   id: string;
   title: string;
   points: number;
   status: QuizStatus;
   questions: StudentQuizQuestionDto[];
+  latest_attempt?: StudentQuizSavedAttemptDto | null;
 }
 
 export interface StudentDayDto {

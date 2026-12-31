@@ -9,7 +9,14 @@ from app.models.content import Lesson, Quiz, QuizQuestion
 from app.models.course import Course, CourseDay
 from app.models.material import CourseMaterial
 from app.schemas.course import CourseDayDetailOut, CourseDetailOut, StudentCourseDetailOut, StudentDayOut
-from app.schemas.content import LessonOut, QuizOut, QuizQuestionOut, StudentQuizOut, StudentQuizQuestionOut
+from app.schemas.content import (
+    LessonOut,
+    QuizOut,
+    QuizQuestionOut,
+    StudentQuizOut,
+    StudentQuizQuestionOut,
+    StudentQuizSavedAttemptOut,
+)
 from app.schemas.material import MaterialOut
 from app.services.parser_service import parse_handout_to_html, parse_quiz_document
 from app.services.storage_service import storage_service
@@ -49,7 +56,10 @@ def serialize_quiz(quiz: Quiz) -> QuizOut:
     )
 
 
-def serialize_student_quiz(quiz: Quiz) -> StudentQuizOut:
+def serialize_student_quiz(
+    quiz: Quiz,
+    latest_attempt: StudentQuizSavedAttemptOut | None = None,
+) -> StudentQuizOut:
     return StudentQuizOut(
         id=quiz.id,
         title=quiz.title,
@@ -64,6 +74,7 @@ def serialize_student_quiz(quiz: Quiz) -> StudentQuizOut:
             )
             for q in sorted(quiz.questions, key=lambda x: x.order_index)
         ],
+        latest_attempt=latest_attempt,
     )
 
 
@@ -103,8 +114,12 @@ def serialize_course_detail(course: Course) -> CourseDetailOut:
     )
 
 
-def serialize_student_course_detail(course: Course) -> StudentCourseDetailOut:
+def serialize_student_course_detail(
+    course: Course,
+    attempts_by_quiz: dict[UUID, StudentQuizSavedAttemptOut] | None = None,
+) -> StudentCourseDetailOut:
     published_days = [d for d in sorted(course.days, key=lambda d: d.day_number) if d.status == "published"]
+    attempts_map = attempts_by_quiz or {}
     return StudentCourseDetailOut(
         id=course.id,
         slug=course.slug,
@@ -121,7 +136,10 @@ def serialize_student_course_detail(course: Course) -> StudentCourseDetailOut:
                     LessonOut.model_validate(lesson)
                     for lesson in sorted(day.lessons, key=lambda l: l.order_index)
                 ],
-                quizzes=[serialize_student_quiz(quiz) for quiz in day.quizzes],
+                quizzes=[
+                    serialize_student_quiz(quiz, latest_attempt=attempts_map.get(quiz.id))
+                    for quiz in day.quizzes
+                ],
                 # Expose ONLY practice files for student download; handout/quiz PDFs stay read-only
                 materials=[serialize_material(m) for m in day.materials if m.slot == "practice"],
             )

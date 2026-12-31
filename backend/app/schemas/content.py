@@ -76,19 +76,9 @@ class QuizOut(BaseModel):
     updated_at: datetime
 
 
-class StudentQuizOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: UUID
-    title: str
-    points: int
-    status: Literal["needs_review", "ready"]
-    questions: list[StudentQuizQuestionOut]
-
-
 class QuizUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=240)
-    points: int | None = Field(default=None, ge=0, le=500)
+    points: int | None = Field(default=None, ge=0, le=10000)
     questions: list[QuizQuestionInput]
 
 
@@ -114,3 +104,20 @@ class StudentQuizSubmitResponse(BaseModel):
     points_total: int = 0
     points_earned: int
     results: list[GradedQuestionResult]
+
+
+class StudentQuizSavedAttemptOut(StudentQuizSubmitResponse):
+    answers: dict[str, int] = Field(default_factory=dict)
+    was_already_done: bool = False
+    submitted_at: datetime | None = None
+
+
+class StudentQuizOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    title: str
+    points: int
+    status: Literal["needs_review", "ready"]
+    questions: list[StudentQuizQuestionOut]
+    latest_attempt: StudentQuizSavedAttemptOut | None = None

@@ -31,6 +31,7 @@ import type {
   StudentCourseDetailDto,
   StudentDayDto,
   StudentQuizDto,
+  StudentQuizSavedAttemptDto,
   StudentQuizSubmitResponse,
 } from "@/types/course";
 import { useApp } from "@/components/providers/app-provider";
@@ -103,6 +104,7 @@ function QuizPanel({
   quiz,
   dayNumber,
   isCompleted,
+  savedAttempt,
   onGraded,
   onContinue,
   hasNext,
@@ -110,15 +112,26 @@ function QuizPanel({
   quiz: StudentQuizDto;
   dayNumber: number;
   isCompleted: boolean;
-  onGraded: (pointsEarned: number) => void;
+  savedAttempt?: StudentQuizSavedAttemptDto | null;
+  onGraded: (
+    result: StudentQuizSubmitResponse,
+    submittedAnswers: Record<string, number>,
+    alreadyDoneBefore: boolean
+  ) => void;
   onContinue: () => void;
   hasNext: boolean;
 }) {
-  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [answers, setAnswers] = useState<Record<string, number>>(
+    () => savedAttempt?.answers ?? {}
+  );
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [graded, setGraded] = useState<StudentQuizSubmitResponse | null>(null);
-  const [wasAlreadyDone, setWasAlreadyDone] = useState(false);
+  const [graded, setGraded] = useState<StudentQuizSubmitResponse | null>(
+    () => savedAttempt ?? null
+  );
+  const [wasAlreadyDone, setWasAlreadyDone] = useState<boolean>(() =>
+    Boolean(savedAttempt?.was_already_done)
+  );
 
   const answeredCount = quiz.questions.filter(
     (q) => answers[q.id] !== undefined
@@ -133,10 +146,11 @@ function QuizPanel({
     setSubmitError(null);
     const alreadyDoneBefore = isCompleted;
     try {
-      const result = await api.submitStudentQuiz(quiz.id, answers);
+      const pickedSnapshot = { ...answers };
+      const result = await api.submitStudentQuiz(quiz.id, pickedSnapshot);
       setWasAlreadyDone(alreadyDoneBefore);
       setGraded(result);
-      onGraded(result.points_earned);
+      onGraded(result, pickedSnapshot, alreadyDoneBefore);
     } catch (err) {
       setSubmitError(
         err instanceof Error ? err.message : "Failed to submit quiz"
@@ -500,6 +514,19 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [hasReachedBottom, setHasReachedBottom] = useState(false);
   const [advancing, setAdvancing] = useState(false);
+  const [savedQuizAttempts, setSavedQuizAttempts] = useState<
+    Record<string, StudentQuizSavedAttemptDto>
+  >(() => {
+    const initial: Record<string, StudentQuizSavedAttemptDto> = {};
+    for (const day of course.days) {
+      for (const quiz of day.quizzes) {
+        if (quiz.latest_attempt) {
+          initial[quiz.id] = quiz.latest_attempt;
+        }
+      }
+    }
+    return initial;
+  });
   const contentScrollRef = useRef<HTMLDivElement>(null);
   const advanceTimerRef = useRef<number | null>(null);
 
@@ -985,9 +1012,23 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
                 quiz={current.item.data}
                 dayNumber={current.day.day_number}
                 isCompleted={isCurrentCompleted}
-                onGraded={(pts) => {
+                savedAttempt={
+                  savedQuizAttempts[current.item.data.id] ??
+                  current.item.data.latest_attempt ??
+                  null
+                }
+                onGraded={(result, submittedAnswers, alreadyDoneBefore) => {
                   const quizId =
                     current.item.kind === "quiz" ? current.item.data.id : "";
+                  const pts = result.points_earned;
+                  setSavedQuizAttempts((prev) => ({
+                    ...prev,
+                    [quizId]: {
+                      ...result,
+                      answers: submittedAnswers,
+                      was_already_done: alreadyDoneBefore,
+                    },
+                  }));
                   if (!isCurrentCompleted) {
                     celebrate(pts, "Quiz Completed");
                   }
