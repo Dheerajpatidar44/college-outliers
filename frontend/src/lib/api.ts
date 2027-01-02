@@ -1,4 +1,4 @@
-import type {
+ import type {
   ClassTestDto,
   ClassTestFileDto,
   FacultyAttemptRowDto,
@@ -9,9 +9,10 @@ import type {
   StudentTestDetailDto,
 } from "@/types/class-test";
 import type {
-  LeaderboardRowDto,
+  LeaderboardResponseDto,
   LessonCompleteResponse,
   PMOverviewDto,
+  PMStudentDetailSummaryDto,
   PMStudentListResponse,
   PMStudentRowDto,
   SendOtpResponse,
@@ -19,8 +20,17 @@ import type {
   StaffRole,
   StudentActivityDto,
   StudentMeDto,
+  StudentSearchResponseDto,
   VerifyOtpResponse,
 } from "@/types/auth";
+import type {
+  FacultyProjectsResponseDto,
+  FacultySubmissionRowDto,
+  ProjectAdminDto,
+  ProjectStatus,
+  StudentProjectDetailDto,
+  StudentProjectsListDto,
+} from "@/types/project";
 import type {
   BulkUploadResponse,
   CourseDayDetailDto,
@@ -117,7 +127,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       throw new ApiError(message, response.status, code);
     }
 
-    const data = (await response.json()) as T;
+    if (response.status === 204 || response.headers.get("content-length") === "0") {
+      if (!isGet) {
+        _getCache.clear();
+      }
+      return undefined as T;
+    }
+
+    const text = await response.text();
+    const data = (text ? JSON.parse(text) : undefined) as T;
     if (cacheable) {
       _getCache.set(path, { data, expiresAt: Date.now() + GET_CACHE_TTL_MS });
     } else if (!isGet) {
@@ -369,11 +387,41 @@ export const api = {
       method: "POST",
     }),
 
-  getStudentActivity: (range: "weekly" | "monthly" | "90d" | "all" = "weekly") =>
-    request<StudentActivityDto>(`/student/activity?range=${range}`),
+  getStudentActivity: (
+    range: "weekly" | "monthly" | "90d" | "all" = "weekly",
+    options?: {
+      item_type?: "all" | "lesson" | "quiz";
+      limit?: number;
+      offset?: number;
+    }
+  ) => {
+    const query = new URLSearchParams({ range });
+    if (options?.item_type && options.item_type !== "all") {
+      query.set("item_type", options.item_type);
+    }
+    if (options?.limit !== undefined) query.set("limit", String(options.limit));
+    if (options?.offset !== undefined) query.set("offset", String(options.offset));
+    return request<StudentActivityDto>(`/student/activity?${query.toString()}`);
+  },
 
-  getStudentLeaderboard: (period: "weekly" | "allTime") =>
-    request<LeaderboardRowDto[]>(`/student/leaderboard?period=${period}`),
+  getStudentLeaderboard: (
+    period: "weekly" | "allTime",
+    options?: { page?: number; page_size?: number }
+  ) => {
+    const query = new URLSearchParams({ period });
+    if (options?.page !== undefined) query.set("page", String(options.page));
+    if (options?.page_size !== undefined) {
+      query.set("page_size", String(options.page_size));
+    }
+    return request<LeaderboardResponseDto>(
+      `/student/leaderboard?${query.toString()}`
+    );
+  },
+
+  searchStudentContent: (q: string) =>
+    request<StudentSearchResponseDto>(
+      `/student/search?q=${encodeURIComponent(q.trim())}`
+    ),
 
   // Student Auth (Google + WhatsApp OTP)
   studentGoogleLogin: (credential: string) =>
@@ -455,6 +503,11 @@ export const api = {
 
   // Program Manager — Real Overview & Student Management
   getPMOverview: () => request<PMOverviewDto>("/program-manager/overview"),
+
+  getPMStudentSummary: (userId: string) =>
+    request<PMStudentDetailSummaryDto>(
+      `/program-manager/students/${userId}/summary`
+    ),
 
   listPMStudents: (params?: {
     status?: string;
@@ -648,4 +701,135 @@ export const api = {
       body: form,
     });
   },
+
+  // Course Projects — Content Manager
+  cmListProjects: (courseId?: string) =>
+    request<ProjectAdminDto[]>(
+      `/projects/cm${courseId ? `?course_id=${encodeURIComponent(courseId)}` : ""}`
+    ),
+
+  cmCreateProject: (payload: {
+    course_id: string;
+    title: string;
+    description?: string;
+    brief_html?: string;
+    due_date?: string | null;
+    status?: ProjectStatus;
+    order_index?: number;
+  }) =>
+    request<ProjectAdminDto>("/projects/cm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  cmUpdateProject: (
+    projectId: string,
+    payload: {
+      course_id?: string;
+      title?: string;
+      description?: string;
+      brief_html?: string;
+      due_date?: string | null;
+      clear_due_date?: boolean;
+      status?: ProjectStatus;
+      order_index?: number;
+    }
+  ) =>
+    request<ProjectAdminDto>(`/projects/cm/${projectId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  cmDeleteProject: (projectId: string) =>
+    request<void>(`/projects/cm/${projectId}`, { method: "DELETE" }),
+
+  cmUploadProjectBrief: (projectId: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<ProjectAdminDto>(`/projects/cm/${projectId}/brief`, {
+      method: "POST",
+      body: form,
+    });
+  },
+
+  cmUploadProjectFiles: (
+    projectId: string,
+    files: File[],
+    relativePaths?: string[]
+  ) => {
+    const form = new FormData();
+    files.forEach((f, idx) => {
+      form.append("files", f);
+      if (relativePaths && relativePaths[idx]) {
+        form.append("relative_paths", relativePaths[idx]);
+      }
+    });
+    return request<ProjectAdminDto>(`/projects/cm/${projectId}/files`, {
+      method: "POST",
+      body: form,
+    });
+  },
+
+  cmDeleteProjectFile: (fileId: string) =>
+    request<void>(`/projects/cm/files/${fileId}`, { method: "DELETE" }),
+
+  cmDeleteProjectFolder: (projectId: string, folder: string) =>
+    request<void>(
+      `/projects/cm/${projectId}/folders?folder=${encodeURIComponent(folder)}`,
+      { method: "DELETE" }
+    ),
+
+  // Course Projects — Student
+  studentListProjects: (courseId?: string) =>
+    request<StudentProjectsListDto>(
+      `/student/projects${courseId ? `?course_id=${encodeURIComponent(courseId)}` : ""}`
+    ),
+
+  studentGetProject: (projectId: string) =>
+    request<StudentProjectDetailDto>(`/student/projects/${projectId}`),
+
+  studentSubmitProject: (projectId: string, file: File, note = "") => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("note", note);
+    return request<StudentProjectDetailDto>(
+      `/student/projects/${projectId}/submit`,
+      {
+        method: "POST",
+        body: form,
+      }
+    );
+  },
+
+  // Course Projects — Faculty
+  facultyListProjects: (params?: {
+    course_id?: string;
+    project_id?: string;
+    status?: string;
+  }) => {
+    const query = new URLSearchParams();
+    if (params?.course_id) query.set("course_id", params.course_id);
+    if (params?.project_id) query.set("project_id", params.project_id);
+    if (params?.status && params.status !== "all")
+      query.set("status", params.status);
+    const qs = query.toString();
+    return request<FacultyProjectsResponseDto>(
+      `/faculty/projects${qs ? `?${qs}` : ""}`
+    );
+  },
+
+  facultyReviewProject: (
+    submissionId: string,
+    payload: { status: "revisions_required" | "approved"; feedback: string }
+  ) =>
+    request<FacultySubmissionRowDto>(
+      `/faculty/projects/submissions/${submissionId}/review`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }
+    ),
 };

@@ -1,28 +1,42 @@
 from collections import defaultdict
+import csv
 from datetime import datetime, timedelta
+import io
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import StreamingResponse
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import require_staff_roles
 from app.core.exceptions import NotFoundError
-from app.core.security import revoke_all_sessions_for_principal, utcnow
+from app.core.security import ensure_aware, revoke_all_sessions_for_principal, utcnow
 from app.db.session import get_db
 from app.models.auth import StaffUser, StudentLessonProgress, StudentQuizAttempt, User
+from app.models.class_test import ClassTest, ClassTestAttempt
 from app.models.content import Lesson, Quiz
 from app.models.course import Course, CourseDay
+from app.models.project import CourseProject, ProjectSubmission
 from app.schemas.auth import (
     BulkApproveRequest,
+    PMCourseProjectBreakdownOut,
     PMCourseReportOut,
+    PMCourseTestBreakdownOut,
+    PMInactiveStudentOut,
     PMOverviewOut,
+    PMProjectsSummaryOut,
     PMStudentCountsOut,
+    PMStudentDetailSummaryOut,
     PMStudentListResponse,
+    PMStudentProjectSummaryOut,
     PMStudentRowOut,
+    PMStudentTestAttemptSummaryOut,
+    PMTestsSummaryOut,
     RejectStudentRequest,
 )
 from app.schemas.common import MessageResponse
+from app.services.class_test_service import compute_grade
 from app.services.progress_service import compute_streak_from_dates
 from app.services.whatsapp_service import send_whatsapp_status_alert
 
@@ -227,6 +241,138 @@ def get_pm_overview(db: Session = Depends(get_db)) -> PMOverviewOut:
             )
         )
 
+    # Real World Projects Oversight (Read-Only)
+    all_projects = list(
+        db.scalars(
+            select(CourseProject).options(selectinload(CourseProject.submissions))
+        ).all()
+    )
+    proj_by_course: dict[UUID, PMCourseProjectBreakdownOut] = {}
+    course_title_map = {c.id: c.title for c in courses}
+    total_p_pending = 0
+    total_p_revisions = 0
+    total_p_approved = 0
+    for p in all_projects:
+        if p.course_id not in proj_by_course:
+            proj_by_course[p.course_id] = PMCourseProjectBreakdownOut(
+                course_id=p.course_id,
+                course_title=course_title_map.get(p.course_id, ""),
+            )
+        pb = proj_by_course[p.course_id]
+        pb.projects_count += 1
+        for s in p.submissions:
+            if s.status == "submitted":
+                pb.pending_review += 1
+                total_p_pending += 1
+            elif s.status == "revisions_required":
+                pb.revisions_required += 1
+                total_p_revisions += 1
+            elif s.status == "approved":
+                pb.approved += 1
+                total_p_approved += 1
+
+    projects_summary = PMProjectsSummaryOut(
+        total_projects=len(all_projects),
+        published_projects=sum(1 for p in all_projects if p.status == "published"),
+        pending_review=total_p_pending,
+        revisions_required=total_p_revisions,
+        approved=total_p_approved,
+    )
+
+    # Class Tests Oversight (Read-Only)
+    all_tests = list(
+        db.scalars(
+            select(ClassTest).options(selectinload(ClassTest.attempts))
+        ).all()
+    )
+    test_by_course: dict[UUID, PMCourseTestBreakdownOut] = {}
+    test_scores_by_course: dict[UUID, list[int]] = defaultdict(list)
+    all_graded_percents: list[int] = []
+    total_t_submitted = 0
+    total_t_graded = 0
+    for t in all_tests:
+        if t.course_id not in test_by_course:
+            test_by_course[t.course_id] = PMCourseTestBreakdownOut(
+                course_id=t.course_id,
+                course_title=course_title_map.get(t.course_id, ""),
+            )
+        tb = test_by_course[t.course_id]
+        tb.tests_count += 1
+        for a in t.attempts:
+            if a.status in ("submitted", "auto_submitted", "graded"):
+                tb.submitted += 1
+                total_t_submitted += 1
+            if a.status == "graded" and a.total_marks is not None and t.max_marks > 0:
+                tb.graded += 1
+                total_t_graded += 1
+                pct = round((a.total_marks / t.max_marks) * 100)
+                test_scores_by_course[t.course_id].append(pct)
+                all_graded_percents.append(pct)
+
+    for cid, tb in test_by_course.items():
+        scores = test_scores_by_course.get(cid, [])
+        tb.avg_score_percent = round(sum(scores) / len(scores)) if scores else 0
+
+    tests_summary = PMTestsSummaryOut(
+        total_tests=len(all_tests),
+        published_tests=sum(1 for t in all_tests if t.status == "published"),
+        submitted=total_t_submitted,
+        graded=total_t_graded,
+        avg_score_percent=(
+            round(sum(all_graded_percents) / len(all_graded_percents))
+            if all_graded_percents
+            else 0
+        ),
+    )
+
+    # Inactive approved learners (no lesson or quiz in last 7 days)
+    now = utcnow()
+    approved_users = list(
+        db.scalars(select(User).where(User.approval_status == "approved")).all()
+    )
+    last_active_map: dict[UUID, datetime] = {}
+    for uid, dt in db.execute(
+        select(StudentLessonProgress.user_id, func.max(StudentLessonProgress.completed_at)).group_by(
+            StudentLessonProgress.user_id
+        )
+    ).all():
+        if dt:
+            last_active_map[uid] = ensure_aware(dt)
+    for uid, dt in db.execute(
+        select(StudentQuizAttempt.user_id, func.max(StudentQuizAttempt.created_at)).group_by(
+            StudentQuizAttempt.user_id
+        )
+    ).all():
+        if dt:
+            aware = ensure_aware(dt)
+            if uid not in last_active_map or aware > last_active_map[uid]:
+                last_active_map[uid] = aware
+
+    inactive_users_list: list[User] = []
+    for u in approved_users:
+        last_dt = last_active_map.get(u.id)
+        if last_dt is None or last_dt < week_ago:
+            inactive_users_list.append(u)
+
+    inactive_stats = _load_stats_map(db, [u.id for u in inactive_users_list])
+    inactive_out: list[PMInactiveStudentOut] = []
+    for u in inactive_users_list:
+        last_dt = last_active_map.get(u.id)
+        days_since = (now - last_dt).days if last_dt else None
+        pts = inactive_stats.get(u.id, (0, 0, 0))[0]
+        inactive_out.append(
+            PMInactiveStudentOut(
+                user_id=u.id,
+                full_name=u.full_name,
+                email=u.email,
+                avatar_url=u.avatar_url,
+                whatsapp_number=u.whatsapp_number,
+                days_since_active=days_since,
+                points=pts,
+            )
+        )
+    inactive_out.sort(key=lambda x: (x.days_since_active is None, -(x.days_since_active or 0)))
+
     return PMOverviewOut(
         counts=counts,
         active_this_week=active_this_week,
@@ -234,6 +380,12 @@ def get_pm_overview(db: Session = Depends(get_db)) -> PMOverviewOut:
         total_courses=len(courses),
         pending_preview=[_serialize_pm_student(u, pending_stats) for u in pending_users],
         courses=course_reports,
+        projects_summary=projects_summary,
+        tests_summary=tests_summary,
+        inactive_students_count=len(inactive_out),
+        inactive_students=inactive_out[:15],
+        project_breakdown=sorted(proj_by_course.values(), key=lambda x: x.course_title.lower()),
+        test_breakdown=sorted(test_by_course.values(), key=lambda x: x.course_title.lower()),
     )
 
 
@@ -388,3 +540,148 @@ def bulk_approve_students(
     for user in users:
         send_whatsapp_status_alert(user.whatsapp_number, student_name=user.full_name, approved=True)
     return MessageResponse(message=f"Approved {len(users)} student(s).")
+
+
+@router.get("/students/{user_id}/summary", response_model=PMStudentDetailSummaryOut)
+def get_student_detail_summary(
+    user_id: UUID,
+    db: Session = Depends(get_db),
+) -> PMStudentDetailSummaryOut:
+    user = db.get(User, user_id)
+    if user is None:
+        raise NotFoundError("Student not found")
+
+    test_attempts = list(
+        db.scalars(
+            select(ClassTestAttempt)
+            .where(ClassTestAttempt.user_id == user_id)
+            .options(selectinload(ClassTestAttempt.test).selectinload(ClassTest.course))
+            .order_by(ClassTestAttempt.updated_at.desc())
+        ).all()
+    )
+    tests_out: list[PMStudentTestAttemptSummaryOut] = []
+    for a in test_attempts:
+        t = a.test
+        grade = (
+            compute_grade(a.total_marks, t.max_marks, t.pass_marks)
+            if a.status == "graded" and a.total_marks is not None and t
+            else None
+        )
+        tests_out.append(
+            PMStudentTestAttemptSummaryOut(
+                attempt_id=a.id,
+                test_title=t.title if t else "Test",
+                set_label=t.set_label if t else "",
+                course_title=t.course.title if t and t.course else "",
+                status=a.status,
+                total_marks=a.total_marks,
+                max_marks=t.max_marks if t else 0,
+                grade=grade,
+                submitted_at=a.submitted_at,
+            )
+        )
+
+    proj_subs = list(
+        db.scalars(
+            select(ProjectSubmission)
+            .where(ProjectSubmission.user_id == user_id)
+            .options(
+                selectinload(ProjectSubmission.project).selectinload(CourseProject.course)
+            )
+            .order_by(ProjectSubmission.submitted_at.desc())
+        ).all()
+    )
+    projects_out: list[PMStudentProjectSummaryOut] = [
+        PMStudentProjectSummaryOut(
+            submission_id=s.id,
+            project_title=s.project.title if s.project else "Project",
+            course_title=s.project.course.title if s.project and s.project.course else "",
+            status=s.status,
+            submitted_at=s.submitted_at,
+            reviewed_at=s.reviewed_at,
+        )
+        for s in proj_subs
+    ]
+
+    return PMStudentDetailSummaryOut(tests=tests_out, projects=projects_out)
+
+
+@router.get("/export/students")
+def export_pm_students_csv(db: Session = Depends(get_db)) -> StreamingResponse:
+    users = list(db.scalars(select(User).order_by(User.created_at.desc())).all())
+    stats_map = _load_stats_map(db, [u.id for u in users])
+
+    tests_graded_map = dict(
+        db.execute(
+            select(ClassTestAttempt.user_id, func.count(ClassTestAttempt.id))
+            .where(ClassTestAttempt.status == "graded")
+            .group_by(ClassTestAttempt.user_id)
+        ).all()
+    )
+    proj_approved_map = dict(
+        db.execute(
+            select(ProjectSubmission.user_id, func.count(ProjectSubmission.id))
+            .where(ProjectSubmission.status == "approved")
+            .group_by(ProjectSubmission.user_id)
+        ).all()
+    )
+    last_active_map: dict[UUID, datetime] = {}
+    for uid, dt in db.execute(
+        select(StudentLessonProgress.user_id, func.max(StudentLessonProgress.completed_at)).group_by(
+            StudentLessonProgress.user_id
+        )
+    ).all():
+        if dt:
+            last_active_map[uid] = ensure_aware(dt)
+    for uid, dt in db.execute(
+        select(StudentQuizAttempt.user_id, func.max(StudentQuizAttempt.created_at)).group_by(
+            StudentQuizAttempt.user_id
+        )
+    ).all():
+        if dt:
+            aware = ensure_aware(dt)
+            if uid not in last_active_map or aware > last_active_map[uid]:
+                last_active_map[uid] = aware
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "Student Name",
+            "Email",
+            "WhatsApp",
+            "Status",
+            "XP",
+            "Streak (Days)",
+            "Items Completed",
+            "Tests Graded",
+            "Projects Approved",
+            "Last Active",
+            "Joined Date",
+        ]
+    )
+    for u in users:
+        pts, streak, completed = stats_map.get(u.id, (0, 0, 0))
+        last_dt = last_active_map.get(u.id)
+        writer.writerow(
+            [
+                u.full_name,
+                u.email,
+                u.whatsapp_number or "",
+                u.approval_status,
+                pts,
+                streak,
+                completed,
+                int(tests_graded_map.get(u.id, 0)),
+                int(proj_approved_map.get(u.id, 0)),
+                last_dt.strftime("%Y-%m-%d") if last_dt else "Never",
+                u.created_at.strftime("%Y-%m-%d"),
+            ]
+        )
+
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="program_manager_students.csv"'},
+    )

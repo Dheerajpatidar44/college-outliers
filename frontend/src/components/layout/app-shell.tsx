@@ -8,8 +8,7 @@ import {
   Activity,
   Trophy,
   BookOpen,
-  Sun,
-  Moon,
+  FolderKanban,
   Flame,
   User,
   LogOut,
@@ -17,15 +16,28 @@ import {
 import { AnimatePresence } from "motion/react";
 import { BrandLogo } from "./brand-logo";
 import { UserAvatar } from "./user-avatar";
+import { StudentSearch } from "./student-search";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { OnboardingGateModal } from "@/components/auth/onboarding-gate-modal";
 import { useApp } from "@/components/providers/app-provider";
 import { cn } from "@/lib/utils";
 
-const NAV_ITEMS = [
+const NAV_ITEMS: {
+  href: string;
+  label: string;
+  shortLabel?: string;
+  icon: typeof LayoutDashboard;
+}[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/my-activity", label: "My Activity", icon: Activity },
   { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
   { href: "/courses", label: "Courses", icon: BookOpen },
+  {
+    href: "/projects",
+    label: "Real World Projects",
+    shortLabel: "Projects",
+    icon: FolderKanban,
+  },
 ];
 
 const PAGE_TITLES: Record<string, string> = {
@@ -33,13 +45,14 @@ const PAGE_TITLES: Record<string, string> = {
   "/my-activity": "My Activity",
   "/leaderboard": "Leaderboard",
   "/courses": "Courses",
+  "/projects": "Real World Projects",
   "/profile": "Profile",
 };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, authLoading, toggleDarkMode, logoutStudent } = useApp();
+  const { user, authLoading, logoutStudent } = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -94,13 +107,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-[#F5F7FA] text-[#05192D] font-body dark:bg-[#0B0F19] dark:text-slate-100">
-      {/* Desktop Sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-[#111827] md:flex">
-        <div className="flex h-16 items-center overflow-hidden border-b border-[#E2E8F0] px-4 dark:border-slate-800">
-          <BrandLogo href="/" imgClassName="h-auto max-h-10 max-w-[196px]" />
+      {/* Desktop Sidebar (Always Dark) */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-white/10 bg-[#05192D] md:flex">
+        <div className="flex h-16 items-center overflow-hidden px-4">
+          <BrandLogo
+            href="/"
+            onDark
+            imgClassName="h-auto max-h-10 max-w-[196px]"
+          />
         </div>
 
-        <nav className="flex-1 space-y-1 p-3.5">
+        <nav className="flex-1 space-y-0.5 py-3">
           {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
             const active = isActive(href);
             return (
@@ -108,14 +125,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={href}
                 href={href}
                 className={cn(
-                  "flex items-center gap-3 rounded-[6px] px-3.5 py-2.5 text-[13.5px] font-semibold transition-colors",
+                  "flex items-center gap-3 px-5 py-2.5 text-[13.5px] transition-colors",
                   active
-                    ? "bg-[#05192D] text-white dark:bg-[#03EF62] dark:text-[#05192D]"
-                    : "text-[#475569] hover:bg-[#F1F5F9] hover:text-[#05192D] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                    ? "bg-white/[0.10] font-bold text-white"
+                    : "font-medium text-[#B8C4D4] hover:bg-white/[0.05] hover:text-white"
                 )}
               >
-                <Icon className="h-[17px] w-[17px]" />
-                <span>{label}</span>
+                <Icon className="h-[17px] w-[17px] shrink-0" />
+                <span className="truncate whitespace-nowrap">{label}</span>
               </Link>
             );
           })}
@@ -141,6 +158,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+            {/* Global Search (only for approved/unlocked students) */}
+            {!isLocked && <StudentSearch />}
+
             {/* Streak Pill (display only) */}
             <div className="inline-flex items-center gap-1 rounded-full bg-[#FFF3E4] px-2 py-1 text-[11.5px] font-bold text-[#9A3412] dark:bg-amber-500/15 dark:text-amber-300 tabular-nums sm:px-2.5 sm:text-[12px]">
               <Flame className="h-3.5 w-3.5 fill-current" />
@@ -157,18 +177,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
 
             {/* Theme Toggle */}
-            <button
-              type="button"
-              onClick={toggleDarkMode}
-              aria-label="Toggle dark mode"
-              className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-[#E2E8F0] bg-white text-[#475569] transition hover:bg-[#F1F5F9] hover:text-[#05192D] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white sm:h-9 sm:w-9 cursor-pointer"
-            >
-              {user.darkMode ? (
-                <Sun className="h-4 w-4" />
-              ) : (
-                <Moon className="h-4 w-4" />
-              )}
-            </button>
+            <ThemeToggle />
 
             {/* Profile Avatar + First Name (hover on mouse, clean tap on mobile) */}
             <div
@@ -288,7 +297,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Bottom Navigation */}
       <nav className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-[#E2E8F0] bg-white/95 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-md dark:border-slate-800 dark:bg-[#111827]/95 md:hidden">
-        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+        {NAV_ITEMS.map(({ href, label, shortLabel, icon: Icon }) => {
           const active = isActive(href);
           return (
             <Link
@@ -302,7 +311,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             >
               <Icon className="h-4 w-4" />
-              <span>{label}</span>
+              <span>{shortLabel ?? label}</span>
             </Link>
           );
         })}

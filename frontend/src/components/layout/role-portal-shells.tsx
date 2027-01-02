@@ -5,6 +5,7 @@ import {
   BarChart3,
   BookOpen,
   ClipboardCheck,
+  FolderKanban,
   GraduationCap,
   Layers,
   LayoutDashboard,
@@ -27,6 +28,11 @@ const CM_NAV_ITEMS: PortalNavItem[] = [
     href: "/content-manager/courses",
     label: "Courses",
     icon: BookOpen,
+  },
+  {
+    href: "/content-manager/projects",
+    label: "Projects",
+    icon: FolderKanban,
   },
   {
     href: "/content-manager/upload",
@@ -92,6 +98,11 @@ const FACULTY_NAV_ITEMS: PortalNavItem[] = [
     href: "/faculty/tests",
     label: "Class Tests",
     icon: ClipboardCheck,
+  },
+  {
+    href: "/faculty/projects",
+    label: "Projects",
+    icon: FolderKanban,
   },
   {
     href: "/faculty/students",

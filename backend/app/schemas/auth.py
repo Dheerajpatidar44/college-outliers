@@ -148,6 +148,76 @@ class PMCourseReportOut(BaseModel):
     avg_quiz_score_percent: int
 
 
+class PMProjectsSummaryOut(BaseModel):
+    total_projects: int = 0
+    published_projects: int = 0
+    pending_review: int = 0
+    revisions_required: int = 0
+    approved: int = 0
+
+
+class PMTestsSummaryOut(BaseModel):
+    total_tests: int = 0
+    published_tests: int = 0
+    submitted: int = 0
+    graded: int = 0
+    avg_score_percent: int = 0
+
+
+class PMCourseProjectBreakdownOut(BaseModel):
+    course_id: UUID
+    course_title: str
+    projects_count: int = 0
+    pending_review: int = 0
+    revisions_required: int = 0
+    approved: int = 0
+
+
+class PMCourseTestBreakdownOut(BaseModel):
+    course_id: UUID
+    course_title: str
+    tests_count: int = 0
+    submitted: int = 0
+    graded: int = 0
+    avg_score_percent: int = 0
+
+
+class PMInactiveStudentOut(BaseModel):
+    user_id: UUID
+    full_name: str
+    email: str
+    avatar_url: str | None = None
+    whatsapp_number: str | None = None
+    days_since_active: int | None = None
+    points: int = 0
+
+
+class PMStudentTestAttemptSummaryOut(BaseModel):
+    attempt_id: UUID
+    test_title: str
+    set_label: str
+    course_title: str
+    status: str
+    total_marks: int | None = None
+    max_marks: int
+    grade: str | None = None
+    submitted_at: datetime | None = None
+
+
+class PMStudentProjectSummaryOut(BaseModel):
+    submission_id: UUID
+    project_title: str
+    course_title: str
+    status: str
+    submitted_at: datetime
+    reviewed_at: datetime | None = None
+
+
+class PMStudentDetailSummaryOut(BaseModel):
+    tests: list[PMStudentTestAttemptSummaryOut] = Field(default_factory=list)
+    projects: list[PMStudentProjectSummaryOut] = Field(default_factory=list)
+
+
 class PMOverviewOut(BaseModel):
     counts: PMStudentCountsOut
     active_this_week: int
@@ -155,6 +225,12 @@ class PMOverviewOut(BaseModel):
     total_courses: int
     pending_preview: list[PMStudentRowOut]
     courses: list[PMCourseReportOut]
+    projects_summary: PMProjectsSummaryOut = Field(default_factory=PMProjectsSummaryOut)
+    tests_summary: PMTestsSummaryOut = Field(default_factory=PMTestsSummaryOut)
+    inactive_students_count: int = 0
+    inactive_students: list[PMInactiveStudentOut] = Field(default_factory=list)
+    project_breakdown: list[PMCourseProjectBreakdownOut] = Field(default_factory=list)
+    test_breakdown: list[PMCourseTestBreakdownOut] = Field(default_factory=list)
 
 
 class RejectStudentRequest(BaseModel):
@@ -205,6 +281,8 @@ class StudentActivityOut(BaseModel):
     completed_count: int
     weekly_points: list[DailyPointOut]
     items: list[ActivityItemOut]
+    items_total: int = 0
+    has_more: bool = False
 
 
 class LeaderboardRowOut(BaseModel):
@@ -217,3 +295,25 @@ class LeaderboardRowOut(BaseModel):
     points: int
     streak: int
     is_current_user: bool
+
+
+class LeaderboardResponseOut(BaseModel):
+    entries: list[LeaderboardRowOut]
+    my_rank: LeaderboardRowOut | None = None
+    total_participants: int = 0
+    page: int = 1
+    page_size: int = 25
+    total_pages: int = 1
+
+
+class StudentSearchItemOut(BaseModel):
+    id: str
+    type: Literal["course", "lesson", "quiz", "class_test", "project"]
+    title: str
+    subtitle: str
+    href: str
+
+
+class StudentSearchResponseOut(BaseModel):
+    query: str
+    results: list[StudentSearchItemOut] = Field(default_factory=list)

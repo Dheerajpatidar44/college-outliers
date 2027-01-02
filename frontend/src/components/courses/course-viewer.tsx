@@ -523,6 +523,17 @@ export function CourseViewer({ course }: { course: StudentCourseDetailDto }) {
   }, [course]);
 
   const [currentIndex, setCurrentIndex] = useState(0);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const itemId = new URLSearchParams(window.location.search).get("item");
+    if (!itemId) return;
+    const targetIdx = flatItems.findIndex(
+      (entry) => getEntryId(entry.item) === itemId
+    );
+    if (targetIdx >= 0) {
+      setCurrentIndex(targetIdx);
+    }
+  }, [flatItems]);
   const [panelOpen, setPanelOpen] = useState(true);
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [hasReachedBottom, setHasReachedBottom] = useState(false);

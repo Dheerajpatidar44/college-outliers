@@ -10,10 +10,13 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   Clock,
+  Download,
   Eye,
   Filter,
   Flame,
+  FolderKanban,
   Loader2,
   Mail,
   MessageCircle,
@@ -23,9 +26,10 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, getDownloadUrl } from "@/lib/api";
 import type {
   ApprovalStatus,
+  PMStudentDetailSummaryDto,
   PMStudentListResponse,
   PMStudentRowDto,
 } from "@/types/auth";
@@ -97,9 +101,35 @@ export default function ProgramManagerStudentsPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [viewingStudent, setViewingStudent] =
     useState<PMStudentRowDto | null>(null);
+  const [studentSummary, setStudentSummary] =
+    useState<PMStudentDetailSummaryDto | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
   const [fetching, setFetching] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!viewingStudent) {
+      setStudentSummary(null);
+      return;
+    }
+    let active = true;
+    setSummaryLoading(true);
+    api
+      .getPMStudentSummary(viewingStudent.id)
+      .then((res) => {
+        if (active) setStudentSummary(res);
+      })
+      .catch(() => {
+        if (active) setStudentSummary({ tests: [], projects: [] });
+      })
+      .finally(() => {
+        if (active) setSummaryLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [viewingStudent]);
 
   // Debounce search cleanly & reset to page 1 only when search text actually changes
   useEffect(() => {
@@ -328,24 +358,34 @@ export default function ProgramManagerStudentsPage() {
           </p>
         </div>
 
-        <AnimatePresence>
-          {selectedIds.length > 0 && (
-            <motion.button
-              type="button"
-              initial={{ opacity: 0, scale: 0.92, y: 6 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.92, y: 6 }}
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.97 }}
-              disabled={busyId === "bulk"}
-              onClick={() => void handleBulkApprove()}
-              className="inline-flex items-center gap-2 self-start rounded-[6px] bg-[#03EF62] px-4 py-2 text-[13px] font-bold text-[#05192D] shadow-sm transition hover:bg-[#02D958] disabled:opacity-60 sm:self-auto cursor-pointer"
-            >
-              <CheckCircle2 className="h-4 w-4" />
-              Approve Selected ({selectedIds.length})
-            </motion.button>
-          )}
-        </AnimatePresence>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <a
+            href={getDownloadUrl("/api/v1/program-manager/export/students")}
+            className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-[#CBD5E1] bg-white px-3.5 text-[12.5px] font-semibold text-[#05192D] transition hover:bg-[#F8FAFC] dark:border-slate-700 dark:bg-[#111827] dark:text-slate-100 dark:hover:bg-slate-800"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Export CSV
+          </a>
+
+          <AnimatePresence>
+            {selectedIds.length > 0 && (
+              <motion.button
+                type="button"
+                initial={{ opacity: 0, scale: 0.92, y: 6 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.92, y: 6 }}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.97 }}
+                disabled={busyId === "bulk"}
+                onClick={() => void handleBulkApprove()}
+                className="inline-flex items-center gap-2 rounded-[6px] bg-[#03EF62] px-4 py-2 text-[13px] font-bold text-[#05192D] shadow-sm transition hover:bg-[#02D958] disabled:opacity-60 cursor-pointer"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                Approve Selected ({selectedIds.length})
+              </motion.button>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
 
       {/* Filter Dropdown + Search + Page Size */}
@@ -795,6 +835,89 @@ export default function ProgramManagerStudentsPage() {
                     <strong>Reason:</strong> {viewingStudent.rejection_reason}
                   </div>
                 )}
+
+                {/* Read-Only Class Tests & Projects Oversight */}
+                <div className="space-y-3">
+                  <div className="rounded-xl border border-[#EDF2F7] p-4 dark:border-slate-800">
+                    <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[#64748B] dark:text-slate-400">
+                      <ClipboardCheck className="h-3.5 w-3.5 text-[#584BC6] dark:text-indigo-400" />
+                      Class Tests (Read-Only)
+                    </p>
+                    {summaryLoading ? (
+                      <p className="mt-2 text-[12px] text-[#64748B]">Loading...</p>
+                    ) : !studentSummary || studentSummary.tests.length === 0 ? (
+                      <p className="mt-2 text-[12.5px] text-[#64748B] dark:text-slate-400">
+                        No class test attempts yet.
+                      </p>
+                    ) : (
+                      <div className="mt-2.5 space-y-2">
+                        {studentSummary.tests.map((t) => (
+                          <div
+                            key={t.attempt_id}
+                            className="flex items-center justify-between gap-2 rounded-lg bg-[#F8FAFC] px-3 py-2 text-[12.5px] dark:bg-slate-900/60"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate font-semibold text-[#05192D] dark:text-white">
+                                {t.test_title} ({t.set_label})
+                              </p>
+                              <p className="truncate text-[11px] text-[#64748B]">
+                                {t.course_title}
+                              </p>
+                            </div>
+                            <span className="shrink-0 font-bold tabular-nums text-[#05192D] dark:text-[#03EF62]">
+                              {t.status === "graded" && t.total_marks !== null
+                                ? `${t.total_marks}/${t.max_marks}${t.grade ? ` · ${t.grade}` : ""}`
+                                : t.status.replace("_", " ")}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="rounded-xl border border-[#EDF2F7] p-4 dark:border-slate-800">
+                    <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[#64748B] dark:text-slate-400">
+                      <FolderKanban className="h-3.5 w-3.5 text-[#059669] dark:text-[#03EF62]" />
+                      Real World Projects (Read-Only)
+                    </p>
+                    {summaryLoading ? (
+                      <p className="mt-2 text-[12px] text-[#64748B]">Loading...</p>
+                    ) : !studentSummary || studentSummary.projects.length === 0 ? (
+                      <p className="mt-2 text-[12.5px] text-[#64748B] dark:text-slate-400">
+                        No project submissions yet.
+                      </p>
+                    ) : (
+                      <div className="mt-2.5 space-y-2">
+                        {studentSummary.projects.map((p) => (
+                          <div
+                            key={p.submission_id}
+                            className="flex items-center justify-between gap-2 rounded-lg bg-[#F8FAFC] px-3 py-2 text-[12.5px] dark:bg-slate-900/60"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate font-semibold text-[#05192D] dark:text-white">
+                                {p.project_title}
+                              </p>
+                              <p className="truncate text-[11px] text-[#64748B]">
+                                {p.course_title}
+                              </p>
+                            </div>
+                            <span
+                              className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-bold capitalize ${
+                                p.status === "approved"
+                                  ? "bg-[#E3F9F1] text-[#053B2C] dark:bg-emerald-500/15 dark:text-[#03EF62]"
+                                  : p.status === "revisions_required"
+                                    ? "bg-[#FFF3E4] text-[#9A3412] dark:bg-amber-500/15 dark:text-amber-300"
+                                    : "bg-[#EEF2FF] text-[#3730A3] dark:bg-indigo-500/15 dark:text-indigo-300"
+                              }`}
+                            >
+                              {p.status.replace("_", " ")}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
 
               {/* Drawer Footer Actions */}

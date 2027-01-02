@@ -30,10 +30,12 @@ export function TestResultsCard({
   compact?: boolean;
 }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(5);
 
   if (results.length === 0) return null;
 
-  const visible = compact ? results.slice(0, 3) : results;
+  const visible = compact ? results.slice(0, 3) : results.slice(0, visibleCount);
+  const remaining = Math.max(0, results.length - visible.length);
 
   return (
     <section className="min-w-0 overflow-hidden rounded-xl border border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-[#111827]">
@@ -137,6 +139,24 @@ export function TestResultsCard({
           );
         })}
       </div>
+
+      {!compact && results.length > 5 && (
+        <div className="border-t border-[#EDF2F7] px-4 py-3 text-center dark:border-slate-800 sm:px-5">
+          <button
+            type="button"
+            onClick={() =>
+              setVisibleCount((prev) =>
+                remaining > 0 ? Math.min(results.length, prev + 5) : 5
+              )
+            }
+            className="text-[12.5px] font-semibold text-[#05192D] transition hover:underline dark:text-[#03EF62] cursor-pointer"
+          >
+            {remaining > 0
+              ? `Show more (${remaining} remaining)`
+              : "Show less"}
+          </button>
+        </div>
+      )}
     </section>
   );
 }

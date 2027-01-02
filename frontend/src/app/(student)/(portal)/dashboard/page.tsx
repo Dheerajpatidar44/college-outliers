@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
 import { api } from "@/lib/api";
-import type { LeaderboardRowDto, StudentActivityDto } from "@/types/auth";
+import type { LeaderboardResponseDto, StudentActivityDto } from "@/types/auth";
 import type { StudentPublishedTestResultDto } from "@/types/class-test";
 import type { StudentCourseCardDto } from "@/types/course";
 import { UserAvatar } from "@/components/layout/user-avatar";
@@ -23,7 +23,7 @@ export default function DashboardPage() {
   const { user } = useApp();
   const [publishedCourses, setPublishedCourses] = useState<StudentCourseCardDto[]>([]);
   const [activity, setActivity] = useState<StudentActivityDto | null>(null);
-  const [leaderboard, setLeaderboard] = useState<LeaderboardRowDto[]>([]);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardResponseDto | null>(null);
   const [testResults, setTestResults] = useState<StudentPublishedTestResultDto[]>([]);
   const [loading, setLoading] = useState(true);
   const firstName = user.name.split(" ")[0] || "Learner";
@@ -33,8 +33,8 @@ export default function DashboardPage() {
     setLoading(true);
     Promise.all([
       api.listStudentCourses().catch(() => [] as StudentCourseCardDto[]),
-      api.getStudentActivity().catch(() => null),
-      api.getStudentLeaderboard("weekly").catch(() => [] as LeaderboardRowDto[]),
+      api.getStudentActivity("weekly", { limit: 3 }).catch(() => null),
+      api.getStudentLeaderboard("weekly", { page: 1, page_size: 4 }).catch(() => null),
       api.listStudentTestResults().catch(() => [] as StudentPublishedTestResultDto[]),
     ])
       .then(([courses, act, board, tests]) => {
@@ -54,9 +54,8 @@ export default function DashboardPage() {
 
   const primaryCourse = publishedCourses[0] ?? null;
   const completedCount = activity?.completed_count ?? user.completedIds.length;
-  const myRank =
-    leaderboard.find((entry) => entry.is_current_user)?.rank ?? null;
-  const topFour = leaderboard.slice(0, 4);
+  const myRank = leaderboard?.my_rank?.rank ?? null;
+  const topFour = leaderboard?.entries ?? [];
   const recentItems = activity?.items.slice(0, 3) ?? [];
 
   return (

@@ -10,9 +10,16 @@ from app.core.security import utcnow
 from app.db.session import get_db
 from app.models.auth import StudentLessonProgress, StudentQuizAttempt, User
 from app.models.class_test import ClassTest, ClassTestAttempt
-from app.models.content import Lesson
-from app.models.course import Course
-from app.schemas.auth import LeaderboardRowOut, LessonCompleteResponse, StudentActivityOut
+from app.models.content import Lesson, Quiz
+from app.models.course import Course, CourseDay
+from app.models.project import CourseProject
+from app.schemas.auth import (
+    LeaderboardResponseOut,
+    LessonCompleteResponse,
+    StudentActivityOut,
+    StudentSearchItemOut,
+    StudentSearchResponseOut,
+)
 from app.schemas.class_test import StudentTestSummaryOut
 from app.services import class_test_service as test_svc
 from app.schemas.content import (
@@ -265,17 +272,164 @@ def submit_quiz(
 @router.get("/activity", response_model=StudentActivityOut)
 def get_my_activity(
     range: str = Query(default="weekly", pattern="^(weekly|monthly|90d|all)$"),
+    item_type: str = Query(default="all", pattern="^(all|lesson|quiz)$"),
+    limit: int = Query(default=15, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     student: User = Depends(require_approved_student),
     db: Session = Depends(get_db),
 ) -> StudentActivityOut:
-    return progress_service.get_student_activity(db, student.id, range_key=range)
+    return progress_service.get_student_activity(
+        db,
+        student.id,
+        range_key=range,
+        item_type=item_type,
+        limit=limit,
+        offset=offset,
+    )
 
 
-@router.get("/leaderboard", response_model=list[LeaderboardRowOut])
+@router.get("/leaderboard", response_model=LeaderboardResponseOut)
 def get_student_leaderboard(
     period: str = Query(default="weekly"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=25, ge=1, le=100),
     student: User = Depends(require_approved_student),
     db: Session = Depends(get_db),
-) -> list[LeaderboardRowOut]:
+) -> LeaderboardResponseOut:
     safe_period = "allTime" if period == "allTime" else "weekly"
-    return progress_service.get_leaderboard(db, student.id, period=safe_period)
+    return progress_service.get_leaderboard(
+        db,
+        student.id,
+        period=safe_period,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.get("/search", response_model=StudentSearchResponseOut)
+def search_student_content(
+    q: str = Query(default="", max_length=120),
+    db: Session = Depends(get_db),
+) -> StudentSearchResponseOut:
+    term = q.strip()
+    if len(term) < 2:
+        return StudentSearchResponseOut(query=term, results=[])
+
+    pattern = f"%{term}%"
+    results: list[StudentSearchItemOut] = []
+
+    courses = db.scalars(
+        select(Course)
+        .where(
+            Course.status == "published",
+            (Course.title.ilike(pattern))
+            | (Course.category.ilike(pattern))
+            | (Course.description.ilike(pattern)),
+        )
+        .order_by(Course.title.asc())
+        .limit(5)
+    ).all()
+    for c in courses:
+        results.append(
+            StudentSearchItemOut(
+                id=str(c.id),
+                type="course",
+                title=c.title,
+                subtitle=f"{c.category} · {c.level}",
+                href=f"/courses/{c.slug}",
+            )
+        )
+
+    lesson_rows = db.execute(
+        select(Lesson, CourseDay, Course)
+        .join(CourseDay, CourseDay.id == Lesson.course_day_id)
+        .join(Course, Course.id == CourseDay.course_id)
+        .where(
+            Course.status == "published",
+            CourseDay.status == "published",
+            (Lesson.title.ilike(pattern)) | (CourseDay.title.ilike(pattern)),
+        )
+        .order_by(Course.title.asc(), CourseDay.day_number.asc(), Lesson.order_index.asc())
+        .limit(6)
+    ).all()
+    for lesson, day, course in lesson_rows:
+        results.append(
+            StudentSearchItemOut(
+                id=str(lesson.id),
+                type="lesson",
+                title=lesson.title,
+                subtitle=f"{course.title} · Day {day.day_number}",
+                href=f"/courses/{course.slug}?item={lesson.id}",
+            )
+        )
+
+    quiz_rows = db.execute(
+        select(Quiz, CourseDay, Course)
+        .join(CourseDay, CourseDay.id == Quiz.course_day_id)
+        .join(Course, Course.id == CourseDay.course_id)
+        .where(
+            Course.status == "published",
+            CourseDay.status == "published",
+            Quiz.title.ilike(pattern),
+        )
+        .order_by(Course.title.asc(), CourseDay.day_number.asc())
+        .limit(4)
+    ).all()
+    for quiz, day, course in quiz_rows:
+        results.append(
+            StudentSearchItemOut(
+                id=str(quiz.id),
+                type="quiz",
+                title=quiz.title,
+                subtitle=f"{course.title} · Day {day.day_number} · Quiz",
+                href=f"/courses/{course.slug}?item={quiz.id}",
+            )
+        )
+
+    test_rows = db.execute(
+        select(ClassTest, CourseDay, Course)
+        .join(CourseDay, CourseDay.id == ClassTest.course_day_id)
+        .join(Course, Course.id == CourseDay.course_id)
+        .where(
+            Course.status == "published",
+            CourseDay.status == "published",
+            ClassTest.status == "published",
+            (ClassTest.title.ilike(pattern)) | (ClassTest.set_label.ilike(pattern)),
+        )
+        .order_by(Course.title.asc(), CourseDay.day_number.asc())
+        .limit(4)
+    ).all()
+    for test, day, course in test_rows:
+        results.append(
+            StudentSearchItemOut(
+                id=str(test.id),
+                type="class_test",
+                title=f"{test.title} ({test.set_label})",
+                subtitle=f"{course.title} · Day {day.day_number} · Class Test",
+                href=f"/courses/{course.slug}?item={test.id}",
+            )
+        )
+
+    project_rows = db.execute(
+        select(CourseProject, Course)
+        .join(Course, Course.id == CourseProject.course_id)
+        .where(
+            Course.status == "published",
+            CourseProject.status == "published",
+            (CourseProject.title.ilike(pattern)) | (CourseProject.description.ilike(pattern)),
+        )
+        .order_by(CourseProject.order_index.asc(), CourseProject.title.asc())
+        .limit(5)
+    ).all()
+    for proj, course in project_rows:
+        results.append(
+            StudentSearchItemOut(
+                id=str(proj.id),
+                type="project",
+                title=proj.title,
+                subtitle=f"{course.title} · Real World Project",
+                href=f"/projects/{proj.id}",
+            )
+        )
+
+    return StudentSearchResponseOut(query=term, results=results)

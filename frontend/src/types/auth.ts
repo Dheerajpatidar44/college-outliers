@@ -109,6 +109,76 @@ export interface PMCourseReportDto {
   avg_quiz_score_percent: number;
 }
 
+export interface PMProjectsSummaryDto {
+  total_projects: number;
+  published_projects: number;
+  pending_review: number;
+  revisions_required: number;
+  approved: number;
+}
+
+export interface PMTestsSummaryDto {
+  total_tests: number;
+  published_tests: number;
+  submitted: number;
+  graded: number;
+  avg_score_percent: number;
+}
+
+export interface PMCourseProjectBreakdownDto {
+  course_id: string;
+  course_title: string;
+  projects_count: number;
+  pending_review: number;
+  revisions_required: number;
+  approved: number;
+}
+
+export interface PMCourseTestBreakdownDto {
+  course_id: string;
+  course_title: string;
+  tests_count: number;
+  submitted: number;
+  graded: number;
+  avg_score_percent: number;
+}
+
+export interface PMInactiveStudentDto {
+  user_id: string;
+  full_name: string;
+  email: string;
+  avatar_url: string | null;
+  whatsapp_number: string | null;
+  days_since_active: number | null;
+  points: number;
+}
+
+export interface PMStudentTestAttemptSummaryDto {
+  attempt_id: string;
+  test_title: string;
+  set_label: string;
+  course_title: string;
+  status: string;
+  total_marks: number | null;
+  max_marks: number;
+  grade: string | null;
+  submitted_at: string | null;
+}
+
+export interface PMStudentProjectSummaryDto {
+  submission_id: string;
+  project_title: string;
+  course_title: string;
+  status: string;
+  submitted_at: string;
+  reviewed_at: string | null;
+}
+
+export interface PMStudentDetailSummaryDto {
+  tests: PMStudentTestAttemptSummaryDto[];
+  projects: PMStudentProjectSummaryDto[];
+}
+
 export interface PMOverviewDto {
   counts: {
     all: number;
@@ -122,6 +192,12 @@ export interface PMOverviewDto {
   total_courses: number;
   pending_preview: PMStudentRowDto[];
   courses: PMCourseReportDto[];
+  projects_summary?: PMProjectsSummaryDto;
+  tests_summary?: PMTestsSummaryDto;
+  inactive_students_count?: number;
+  inactive_students?: PMInactiveStudentDto[];
+  project_breakdown?: PMCourseProjectBreakdownDto[];
+  test_breakdown?: PMCourseTestBreakdownDto[];
 }
 
 export interface LessonCompleteResponse {
@@ -166,6 +242,8 @@ export interface StudentActivityDto {
   completed_count: number;
   weekly_points: ActivityPointDto[];
   items: ActivityItemDto[];
+  items_total?: number;
+  has_more?: boolean;
 }
 
 export interface LeaderboardRowDto {
@@ -178,4 +256,33 @@ export interface LeaderboardRowDto {
   points: number;
   streak: number;
   is_current_user: boolean;
+}
+
+export interface LeaderboardResponseDto {
+  entries: LeaderboardRowDto[];
+  my_rank: LeaderboardRowDto | null;
+  total_participants: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
+
+export type StudentSearchItemType =
+  | "course"
+  | "lesson"
+  | "quiz"
+  | "class_test"
+  | "project";
+
+export interface StudentSearchItemDto {
+  id: string;
+  type: StudentSearchItemType;
+  title: string;
+  subtitle: string;
+  href: string;
+}
+
+export interface StudentSearchResponseDto {
+  query: string;
+  results: StudentSearchItemDto[];
 }

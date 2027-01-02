@@ -138,7 +138,7 @@ export function ClassTestsTab({
       confirmText: "Delete",
       tone: "danger",
     });
-    if (!ok) return;
+    if (!ok.confirmed) return;
     try {
       await api.deleteClassTestFile(fileId);
       setTests((prev) =>
@@ -161,7 +161,7 @@ export function ClassTestsTab({
       confirmText: "Delete Test",
       tone: "danger",
     });
-    if (!ok) return;
+    if (!ok.confirmed) return;
     try {
       await api.deleteClassTest(test.id);
       setTests((prev) => prev.filter((t) => t.id !== test.id));

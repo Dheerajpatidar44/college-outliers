@@ -3,9 +3,9 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Sun, Moon, LogOut, type LucideIcon } from "lucide-react";
+import { LogOut, type LucideIcon } from "lucide-react";
 import { BrandLogo } from "./brand-logo";
-import { useApp } from "@/components/providers/app-provider";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { api } from "@/lib/api";
 import type { StaffMeDto, StaffRole } from "@/types/auth";
 import { getInitials } from "@/data/activity";
@@ -39,7 +39,6 @@ export function PortalShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, toggleDarkMode } = useApp();
   const [staff, setStaff] = useState<StaffMeDto | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
 
@@ -101,19 +100,23 @@ export function PortalShell({
 
   return (
     <div className="min-h-screen bg-[#F5F7FA] text-[#05192D] font-body dark:bg-[#0B0F19] dark:text-slate-100">
-      {/* Desktop Sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-[#111827] md:flex">
-        <div className="flex h-16 items-center overflow-hidden border-b border-[#E2E8F0] px-4 dark:border-slate-800">
-          <BrandLogo href={basePath} imgClassName="h-auto max-h-10 max-w-[196px]" />
+      {/* Desktop Sidebar (Always Dark) */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-white/10 bg-[#05192D] md:flex">
+        <div className="flex h-16 items-center overflow-hidden px-4">
+          <BrandLogo
+            href={basePath}
+            onDark
+            imgClassName="h-auto max-h-10 max-w-[196px]"
+          />
         </div>
 
-        <div className="px-4 pt-4 pb-1">
-          <span className="inline-flex items-center rounded-full bg-[#E3F9F1] px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#053B2C] dark:bg-emerald-500/15 dark:text-[#03EF62]">
+        <div className="px-5 pt-4 pb-1">
+          <span className="inline-flex items-center rounded-full border border-white/10 bg-white/[0.07] px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#CBD5E1]">
             {portalBadge}
           </span>
         </div>
 
-        <nav className="flex-1 space-y-1 p-3.5">
+        <nav className="flex-1 space-y-0.5 py-3">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item);
@@ -122,24 +125,24 @@ export function PortalShell({
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex items-center gap-3 rounded-[6px] px-3.5 py-2.5 text-[13.5px] font-semibold transition-colors",
+                  "flex items-center gap-3 px-5 py-2.5 text-[13.5px] transition-colors",
                   active
-                    ? "bg-[#05192D] text-white dark:bg-[#03EF62] dark:text-[#05192D]"
-                    : "text-[#475569] hover:bg-[#F1F5F9] hover:text-[#05192D] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                    ? "bg-white/[0.10] font-bold text-white"
+                    : "font-medium text-[#B8C4D4] hover:bg-white/[0.05] hover:text-white"
                 )}
               >
-                <Icon className="h-[17px] w-[17px]" />
-                <span>{item.label}</span>
+                <Icon className="h-[17px] w-[17px] shrink-0" />
+                <span className="truncate whitespace-nowrap">{item.label}</span>
               </Link>
             );
           })}
         </nav>
 
-        <div className="border-t border-[#E2E8F0] p-3.5 dark:border-slate-800">
+        <div className="border-t border-white/10 p-3">
           <button
             type="button"
             onClick={() => void handleSignOut()}
-            className="flex w-full items-center gap-2.5 rounded-[6px] px-3 py-2 text-[13px] font-semibold text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-rose-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-rose-400 cursor-pointer"
+            className="flex w-full items-center gap-2.5 rounded-[6px] px-3 py-2 text-[13px] font-semibold text-[#B8C4D4] transition hover:bg-white/[0.06] hover:text-rose-400 cursor-pointer"
           >
             <LogOut className="h-4 w-4" />
             <span>Sign out</span>
@@ -167,18 +170,7 @@ export function PortalShell({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-2.5">
-            <button
-              type="button"
-              onClick={toggleDarkMode}
-              aria-label="Toggle dark mode"
-              className="flex h-9 w-9 items-center justify-center rounded-[6px] border border-[#E2E8F0] bg-white text-[#475569] transition hover:bg-[#F1F5F9] hover:text-[#05192D] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white cursor-pointer"
-            >
-              {user.darkMode ? (
-                <Sun className="h-4 w-4" />
-              ) : (
-                <Moon className="h-4 w-4" />
-              )}
-            </button>
+            <ThemeToggle />
 
             <div className="flex items-center gap-2">
               <span className="hidden max-w-[140px] truncate text-[12.5px] font-semibold text-[#05192D] dark:text-slate-200 sm:inline">

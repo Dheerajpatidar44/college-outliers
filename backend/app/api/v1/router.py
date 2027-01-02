@@ -8,6 +8,7 @@ from app.api.v1.endpoints import (
     health,
     materials,
     program_manager,
+    projects,
     student,
 )
 
@@ -16,6 +17,7 @@ api_router.include_router(health.router)
 api_router.include_router(auth.router)
 api_router.include_router(program_manager.router)
 api_router.include_router(class_tests.router)
+api_router.include_router(projects.router)
 api_router.include_router(courses.router)
 api_router.include_router(materials.router)
 api_router.include_router(content.router)

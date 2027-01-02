@@ -11,7 +11,8 @@ from app.models.content import Lesson, Quiz
 from app.models.course import Course, CourseDay
 from app.schemas.auth import (
     ActivityItemOut,
-    DailyPointOut, 
+    DailyPointOut,
+    LeaderboardResponseOut,
     LeaderboardRowOut,
     StudentActivityOut,
     StudentMeOut,
@@ -89,6 +90,9 @@ def get_student_activity(
     db: Session,
     user_id: UUID,
     range_key: str = "weekly",
+    item_type: str = "all",
+    limit: int = 15,
+    offset: int = 0,
 ) -> StudentActivityOut:
     safe_range = range_key if range_key in ("weekly", "monthly", "90d", "all") else "weekly"
     lesson_rows = db.execute(
@@ -265,6 +269,17 @@ def get_student_activity(
     best_label = best_bucket.day if best_bucket and best_bucket.points > 0 else "—"
     avg_points = round(period_points / len(buckets)) if buckets else 0
 
+    safe_item_type = item_type if item_type in ("all", "lesson", "quiz") else "all"
+    filtered_items = (
+        items
+        if safe_item_type == "all"
+        else [item for item in items if item.type == safe_item_type]
+    )
+    safe_offset = max(0, offset)
+    safe_limit = max(1, min(limit, 200))
+    page_items = filtered_items[safe_offset : safe_offset + safe_limit]
+    items_total = len(filtered_items)
+
     return StudentActivityOut(
         range=safe_range,  # type: ignore[arg-type]
         total_points=total_points,
@@ -277,11 +292,39 @@ def get_student_activity(
         streak=compute_streak_from_dates(all_dates),
         completed_count=len(lesson_rows) + len({att.quiz_id for att, _, _, _ in quiz_rows}),
         weekly_points=buckets,
-        items=items[:50],
+        items=page_items,
+        items_total=items_total,
+        has_more=(safe_offset + len(page_items)) < items_total,
     )
 
 
-def get_leaderboard(db: Session, current_user_id: UUID, period: str = "weekly") -> list[LeaderboardRowOut]:
+def _to_leaderboard_row(
+    idx: int,
+    u: User,
+    pts: int,
+    streak: int,
+    current_user_id: UUID,
+) -> LeaderboardRowOut:
+    return LeaderboardRowOut(
+        rank=idx,
+        user_id=u.id,
+        full_name=u.full_name,
+        college=u.college,
+        city=u.city,
+        avatar_url=u.avatar_url,
+        points=pts,
+        streak=streak,
+        is_current_user=(u.id == current_user_id),
+    )
+
+
+def get_leaderboard(
+    db: Session,
+    current_user_id: UUID,
+    period: str = "weekly",
+    page: int = 1,
+    page_size: int = 25,
+) -> LeaderboardResponseOut:
     users = db.scalars(
         select(User).where(User.approval_status == "approved")
     ).all()
@@ -328,17 +371,30 @@ def get_leaderboard(db: Session, current_user_id: UUID, period: str = "weekly") 
         ranked.append((u, pts, streak))
 
     ranked.sort(key=lambda item: (-item[1], -item[2], item[0].full_name.lower()))
-    return [
-        LeaderboardRowOut(
-            rank=idx,
-            user_id=u.id,
-            full_name=u.full_name,
-            college=u.college,
-            city=u.city,
-            avatar_url=u.avatar_url,
-            points=pts,
-            streak=streak,
-            is_current_user=(u.id == current_user_id),
-        )
-        for idx, (u, pts, streak) in enumerate(ranked[:100], start=1)
+
+    total_participants = len(ranked)
+    safe_page_size = max(1, min(page_size, 100))
+    total_pages = max(1, (total_participants + safe_page_size - 1) // safe_page_size)
+    safe_page = max(1, min(page, total_pages))
+
+    start_idx = (safe_page - 1) * safe_page_size
+    end_idx = start_idx + safe_page_size
+    entries = [
+        _to_leaderboard_row(idx, u, pts, streak, current_user_id)
+        for idx, (u, pts, streak) in enumerate(ranked[start_idx:end_idx], start=start_idx + 1)
     ]
+
+    my_rank: LeaderboardRowOut | None = None
+    for idx, (u, pts, streak) in enumerate(ranked, start=1):
+        if u.id == current_user_id:
+            my_rank = _to_leaderboard_row(idx, u, pts, streak, current_user_id)
+            break
+
+    return LeaderboardResponseOut(
+        entries=entries,
+        my_rank=my_rank,
+        total_participants=total_participants,
+        page=safe_page,
+        page_size=safe_page_size,
+        total_pages=total_pages,
+    )

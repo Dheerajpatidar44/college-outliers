@@ -237,11 +237,27 @@ def test_full_student_google_otp_pm_approval_and_rbac_flow(tmp_path: Path, monke
         act = client.get("/api/v1/student/activity").json()
         assert act["total_points"] == 20
         assert len(act["weekly_points"]) == 7
+        assert act["items_total"] == 1
+        assert act["has_more"] is False
 
-        board = client.get("/api/v1/student/leaderboard?period=weekly").json()
-        assert len(board) == 1
-        assert board[0]["is_current_user"] is True
-        assert board[0]["points"] == 20
+        act_quiz = client.get("/api/v1/student/activity?item_type=quiz").json()
+        assert act_quiz["items_total"] == 0
+        assert act_quiz["items"] == []
+
+        board = client.get("/api/v1/student/leaderboard?period=weekly&page=1&page_size=4").json()
+        assert board["total_participants"] == 1
+        assert board["page"] == 1
+        assert board["total_pages"] == 1
+        assert len(board["entries"]) == 1
+        assert board["entries"][0]["is_current_user"] is True
+        assert board["entries"][0]["points"] == 20
+        assert board["my_rank"]["rank"] == 1
+        assert board["my_rank"]["points"] == 20
+
+        # Global student search returns published course + lesson deep-link
+        search_res = client.get("/api/v1/student/search?q=Excel").json()
+        assert any(r["type"] == "course" and r["title"] == "Auth Excel" for r in search_res["results"])
+        assert client.get("/api/v1/student/search?q=a").json()["results"] == []
 
         # 8. PM suspends student -> student session immediately revoked (401)
         client.post(

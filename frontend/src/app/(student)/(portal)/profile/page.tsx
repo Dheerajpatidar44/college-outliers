@@ -36,10 +36,10 @@ export default function ProfilePage() {
   useEffect(() => {
     let active = true;
     api
-      .getStudentLeaderboard("weekly")
-      .then((rows) => {
+      .getStudentLeaderboard("weekly", { page: 1, page_size: 1 })
+      .then((res) => {
         if (active) {
-          setRank(rows.find((r) => r.is_current_user)?.rank ?? null);
+          setRank(res.my_rank?.rank ?? null);
         }
       })
       .catch(() => {

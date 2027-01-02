@@ -180,7 +180,7 @@ export default function FacultyTestsPage() {
         : "Marks and feedback will be hidden from students until published again.",
       confirmText: nextVal ? "Publish Results" : "Hide Results",
     });
-    if (!ok) return;
+    if (!ok.confirmed) return;
     try {
       const updated = await api.togglePublishTestResults(selectedTest.id, nextVal);
       setTests((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
@@ -230,7 +230,7 @@ export default function FacultyTestsPage() {
       confirmText: "Reset Attempt",
       tone: "danger",
     });
-    if (!ok) return;
+    if (!ok.confirmed) return;
     try {
       await api.resetFacultyTestAttempt(row.id);
       setAttempts((prev) => prev.filter((a) => a.id !== row.id));

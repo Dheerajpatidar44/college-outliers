@@ -6,8 +6,11 @@ import { motion } from "motion/react";
 import {
   ArrowRight,
   BookOpen,
+  ClipboardCheck,
   Clock,
+  FolderKanban,
   TrendingUp,
+  UserX,
   Users,
 } from "lucide-react";
 import { api } from "@/lib/api";
@@ -150,6 +153,77 @@ export default function ProgramManagerOverviewPage() {
             </motion.div>
           );
         })}
+      </div>
+
+      {/* Live Oversight Strip: Tests, Projects, Inactive */}
+      <div className="grid gap-4 md:grid-cols-3">
+        <Link
+          href="/program-manager/reports"
+          className="rounded-xl border border-[#E2E8F0] bg-white p-5 transition hover:border-[#CBD5E1] hover:shadow-sm dark:border-slate-800 dark:bg-[#111827]"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#64748B] dark:text-slate-400">
+              Class Tests
+            </span>
+            <ClipboardCheck className="h-4 w-4 text-[#584BC6] dark:text-indigo-400" />
+          </div>
+          <p className="mt-2 font-headline text-[24px] font-bold leading-none tabular-nums text-[#05192D] dark:text-white">
+            {loading ? (
+              <Shimmer className="h-6 w-12" />
+            ) : (
+              `${overview?.tests_summary?.graded ?? 0} graded`
+            )}
+          </p>
+          <p className="mt-2 text-[12px] text-[#5B6B7F] dark:text-slate-400">
+            {overview?.tests_summary?.published_tests ?? 0} live · Avg{" "}
+            {overview?.tests_summary?.avg_score_percent ?? 0}%
+          </p>
+        </Link>
+
+        <Link
+          href="/program-manager/reports"
+          className="rounded-xl border border-[#E2E8F0] bg-white p-5 transition hover:border-[#CBD5E1] hover:shadow-sm dark:border-slate-800 dark:bg-[#111827]"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#64748B] dark:text-slate-400">
+              Real World Projects
+            </span>
+            <FolderKanban className="h-4 w-4 text-[#059669] dark:text-[#03EF62]" />
+          </div>
+          <p className="mt-2 font-headline text-[24px] font-bold leading-none tabular-nums text-[#05192D] dark:text-white">
+            {loading ? (
+              <Shimmer className="h-6 w-12" />
+            ) : (
+              `${overview?.projects_summary?.approved ?? 0} approved`
+            )}
+          </p>
+          <p className="mt-2 text-[12px] text-[#5B6B7F] dark:text-slate-400">
+            {overview?.projects_summary?.pending_review ?? 0} pending ·{" "}
+            {overview?.projects_summary?.revisions_required ?? 0} revisions
+          </p>
+        </Link>
+
+        <Link
+          href="/program-manager/reports"
+          className="rounded-xl border border-[#E2E8F0] bg-white p-5 transition hover:border-[#CBD5E1] hover:shadow-sm dark:border-slate-800 dark:bg-[#111827]"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#64748B] dark:text-slate-400">
+              Inactive (7d+)
+            </span>
+            <UserX className="h-4 w-4 text-rose-500" />
+          </div>
+          <p className="mt-2 font-headline text-[24px] font-bold leading-none tabular-nums text-[#05192D] dark:text-white">
+            {loading ? (
+              <Shimmer className="h-6 w-10" />
+            ) : (
+              String(overview?.inactive_students_count ?? 0)
+            )}
+          </p>
+          <p className="mt-2 text-[12px] text-[#5B6B7F] dark:text-slate-400">
+            Approved learners needing follow-up
+          </p>
+        </Link>
       </div>
 
       {/* Bottom 2-Column Live Snapshots */}
