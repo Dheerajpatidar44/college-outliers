@@ -13,11 +13,13 @@ import {
   User,
   LogOut,
 } from "lucide-react";
-import { AnimatePresence } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { BrandLogo } from "./brand-logo";
 import { UserAvatar } from "./user-avatar";
 import { StudentSearch } from "./student-search";
+import { PageTransition } from "./page-transition";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { TAB_SPRING } from "@/lib/motion";
 import { OnboardingGateModal } from "@/components/auth/onboarding-gate-modal";
 import { useApp } from "@/components/providers/app-provider";
 import { cn } from "@/lib/utils";
@@ -144,11 +146,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Topbar */}
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white/95 px-3 backdrop-blur-md dark:border-slate-800 dark:bg-[#111827]/95 sm:h-16 sm:gap-4 sm:px-4 md:px-8">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <div className="hidden sm:block md:hidden">
-              <BrandLogo href="/" variant="full" imgClassName="h-9 max-w-[180px]" />
-            </div>
-            <div className="sm:hidden">
-              <BrandLogo href="/" variant="short" imgClassName="h-9 w-9" />
+            <div className="md:hidden">
+              <BrandLogo href="/" variant="full" />
             </div>
             <div className="hidden items-center gap-2.5 md:flex">
               <span className="font-headline text-[15px] font-bold tracking-[-0.015em] text-[#05192D] dark:text-white">
@@ -161,17 +160,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {/* Global Search (only for approved/unlocked students) */}
             {!isLocked && <StudentSearch />}
 
-            {/* Streak Pill (display only) */}
-            <div className="inline-flex items-center gap-1 rounded-full bg-[#FFF3E4] px-2 py-1 text-[11.5px] font-bold text-[#9A3412] dark:bg-amber-500/15 dark:text-amber-300 tabular-nums sm:px-2.5 sm:text-[12px]">
+            {/* Streak Pill (hidden on mobile, display only) */}
+            <div className="hidden items-center gap-1 rounded-full bg-[#FFF3E4] px-2.5 py-1 text-[12px] font-bold text-[#9A3412] dark:bg-amber-500/15 dark:text-amber-300 tabular-nums sm:inline-flex">
               <Flame className="h-3.5 w-3.5 fill-current" />
               <span>{user.streak}d</span>
             </div>
 
-            {/* XP Pill (display only) */}
-            <div className="inline-flex items-center gap-1 rounded-full bg-[#EDF0F7] px-2.5 py-1 text-[11.5px] font-bold text-[#05192D] dark:bg-slate-800 dark:text-white tabular-nums sm:gap-1.5 sm:px-3 sm:text-[12px]">
+            {/* XP Pill (hidden on mobile, display only) */}
+            <div className="hidden items-center gap-1.5 rounded-full bg-[#EDF0F7] px-3 py-1 text-[12px] font-bold text-[#05192D] dark:bg-slate-800 dark:text-white tabular-nums sm:inline-flex">
               <Trophy className="h-3.5 w-3.5 text-[#059669] dark:text-[#03EF62]" />
               <span>{user.points.toLocaleString()}</span>
-              <span className="text-[10.5px] font-semibold text-[#64748B] dark:text-slate-400 sm:text-[11px]">
+              <span className="text-[11px] font-semibold text-[#64748B] dark:text-slate-400">
                 XP
               </span>
             </div>
@@ -288,7 +287,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
           ) : (
-            children
+            <PageTransition
+              pathname={pathname}
+              navHrefs={NAV_ITEMS.map((item) => item.href)}
+            >
+              {children}
+            </PageTransition>
           )}
         </main>
       </div>
@@ -296,22 +300,42 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <AnimatePresence>{isLocked && <OnboardingGateModal />}</AnimatePresence>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-[#E2E8F0] bg-white/95 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-md dark:border-slate-800 dark:bg-[#111827]/95 md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex items-stretch border-t border-[#E2E8F0] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md dark:border-slate-800 dark:bg-[#0B1220]/95 md:hidden">
         {NAV_ITEMS.map(({ href, label, shortLabel, icon: Icon }) => {
           const active = isActive(href);
           return (
             <Link
               key={href}
               href={href}
+              aria-current={active ? "page" : undefined}
               className={cn(
-                "flex flex-col items-center gap-1 rounded-[6px] px-2.5 py-1.5 text-[10px] font-semibold transition-colors",
+                "relative flex flex-1 flex-col items-center justify-center gap-1 py-2.5 text-[10.5px] transition-colors",
                 active
-                  ? "bg-[#05192D] text-white dark:bg-[#03EF62] dark:text-[#05192D]"
-                  : "text-[#64748B] dark:text-slate-400"
+                  ? "font-bold text-[#05192D] dark:text-[#03EF62]"
+                  : "font-medium text-[#64748B] hover:text-[#05192D] dark:text-slate-400 dark:hover:text-slate-200"
               )}
             >
-              <Icon className="h-4 w-4" />
-              <span>{shortLabel ?? label}</span>
+              {active && (
+                <>
+                  <motion.span
+                    layoutId="student-bottom-nav-glow"
+                    transition={TAB_SPRING}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-11 bg-gradient-to-b from-[#05192D]/22 via-[#05192D]/8 to-transparent dark:from-[#03EF62]/20 dark:via-[#03EF62]/6"
+                  />
+                  <motion.span
+                    layoutId="student-bottom-nav-bar"
+                    transition={TAB_SPRING}
+                    aria-hidden="true"
+                    className="absolute inset-x-0 top-0 h-[3px] rounded-b-full bg-[#05192D] shadow-[0_2px_8px_rgba(5,25,45,0.35)] dark:bg-[#03EF62] dark:shadow-[0_2px_10px_rgba(3,239,98,0.45)]"
+                  />
+                </>
+              )}
+              <Icon
+                className="relative h-[19px] w-[19px]"
+                strokeWidth={active ? 2.3 : 1.8}
+              />
+              <span className="relative truncate">{shortLabel ?? label}</span>
             </Link>
           );
         })}

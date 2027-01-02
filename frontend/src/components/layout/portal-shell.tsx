@@ -4,8 +4,11 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut, type LucideIcon } from "lucide-react";
+import { motion } from "motion/react";
 import { BrandLogo } from "./brand-logo";
+import { PageTransition } from "./page-transition";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { TAB_SPRING } from "@/lib/motion";
 import { api } from "@/lib/api";
 import type { StaffMeDto, StaffRole } from "@/types/auth";
 import { getInitials } from "@/data/activity";
@@ -186,13 +189,18 @@ export function PortalShell({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-6 md:px-8 md:pb-12 md:pt-8">
-          {children}
+        <main className="mx-auto w-full max-w-6xl flex-1 overflow-x-hidden px-4 pb-24 pt-6 md:px-8 md:pb-12 md:pt-8">
+          <PageTransition
+            pathname={pathname}
+            navHrefs={navItems.map((item) => item.href)}
+          >
+            {children}
+          </PageTransition>
         </main>
       </div>
 
       {/* Mobile Bottom Nav */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-[#E2E8F0] bg-white/95 px-2 py-2 backdrop-blur-md dark:border-slate-800 dark:bg-[#111827]/95 md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex items-stretch border-t border-[#E2E8F0] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md dark:border-slate-800 dark:bg-[#0B1220]/95 md:hidden">
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = isActive(item);
@@ -200,15 +208,35 @@ export function PortalShell({
             <Link
               key={item.href}
               href={item.href}
+              aria-current={active ? "page" : undefined}
               className={cn(
-                "flex flex-col items-center gap-1 rounded-[6px] px-3 py-1.5 text-[10px] font-semibold transition-colors",
+                "relative flex flex-1 flex-col items-center justify-center gap-1 py-2.5 text-[10.5px] transition-colors",
                 active
-                  ? "bg-[#05192D] text-white dark:bg-[#03EF62] dark:text-[#05192D]"
-                  : "text-[#64748B] dark:text-slate-400"
+                  ? "font-bold text-[#05192D] dark:text-[#03EF62]"
+                  : "font-medium text-[#64748B] hover:text-[#05192D] dark:text-slate-400 dark:hover:text-slate-200"
               )}
             >
-              <Icon className="h-4 w-4" />
-              <span>{item.label}</span>
+              {active && (
+                <>
+                  <motion.span
+                    layoutId={`portal-bottom-nav-glow-${expectedRole}`}
+                    transition={TAB_SPRING}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-11 bg-gradient-to-b from-[#05192D]/22 via-[#05192D]/8 to-transparent dark:from-[#03EF62]/20 dark:via-[#03EF62]/6"
+                  />
+                  <motion.span
+                    layoutId={`portal-bottom-nav-bar-${expectedRole}`}
+                    transition={TAB_SPRING}
+                    aria-hidden="true"
+                    className="absolute inset-x-0 top-0 h-[3px] rounded-b-full bg-[#05192D] shadow-[0_2px_8px_rgba(5,25,45,0.35)] dark:bg-[#03EF62] dark:shadow-[0_2px_10px_rgba(3,239,98,0.45)]"
+                  />
+                </>
+              )}
+              <Icon
+                className="relative h-[19px] w-[19px]"
+                strokeWidth={active ? 2.3 : 1.8}
+              />
+              <span className="relative truncate">{item.label}</span>
             </Link>
           );
         })}

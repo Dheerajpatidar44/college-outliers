@@ -191,14 +191,14 @@ export function StudentSearch() {
         </kbd>
       </button>
 
-      {/* Mobile / Tablet icon trigger */}
+      {/* Mobile / Tablet icon trigger (clean, no border/box) */}
       <button
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Search"
-        className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-[#E2E8F0] bg-white text-[#475569] transition hover:bg-[#F1F5F9] hover:text-[#05192D] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white sm:h-9 sm:w-9 lg:hidden cursor-pointer"
+        className="flex h-8 w-8 items-center justify-center rounded-full text-[#475569] transition hover:text-[#05192D] dark:text-slate-300 dark:hover:text-white sm:h-9 sm:w-9 lg:hidden cursor-pointer"
       >
-        <Search className="h-4 w-4" />
+        <Search className="h-[19px] w-[19px]" />
       </button>
 
       {typeof document !== "undefined" &&
